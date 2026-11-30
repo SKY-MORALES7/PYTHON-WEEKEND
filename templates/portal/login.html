@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Participant Login | Python Weekend{% endblock %}
+{% block content %}
+{% include "portal/_styles.html" %}
+<div class="pw-portal" style="max-width:480px;">
+  <div class="pw-card">
+    <span class="pw-tag pw-pending">Participant Portal</span>
+    <h1 class="pw-title" style="margin-top:.6rem;">Log in</h1>
+    <p style="margin:0 0 1.25rem;">Use the username and password we emailed you when your application was approved.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="pw-error" style="margin-bottom:1rem;">Incorrect username or password. Please try again.</div>{% endif %}
+      <div class="pw-field">
+        <label for="id_username">Username</label>
+        <input type="text" name="username" id="id_username" autocomplete="username" autofocus required>
+      </div>
+      <div class="pw-field">
+        <label for="id_password">Password</label>
+        <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+      </div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="pw-btn">Log in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

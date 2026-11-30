@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard | Python Weekend{% endblock %}
+{% block content %}
+{% include "portal/_styles.html" %}
+<div class="pw-portal">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
+    <div>
+      <span class="pw-tag pw-pending">Participant Portal</span>
+      <h1 class="pw-title" style="margin-top:.6rem;">Welcome, {{ request.user.first_name|default:request.user.username }}!</h1>
+      <p style="margin:0; color:#475569;">Signed in as <strong>{{ request.user.username }}</strong> ({{ request.user.email }})</p>
+    </div>
+    <div style="display:flex; gap:.6rem; align-items:center;">
+      <a href="{% url 'applications:portal_password' %}" class="pw-btn pw-btn-light">Change password</a>
+      <form method="post" action="{% url 'applications:portal_logout' %}" style="margin:0;">
+        {% csrf_token %}
+        <button type="submit" class="pw-btn pw-btn-light">Log out</button>
+      </form>
+    </div>
+  </div>
+
+  {% if messages %}{% for m in messages %}<div class="pw-msg">{{ m }}</div>{% endfor %}{% endif %}
+
+  <h2 style="font-weight:800; text-transform:uppercase; font-size:1.1rem; margin-bottom:1rem;">My applications</h2>
+
+  {% for item in items %}
+  <div class="pw-card">
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
+      <h3 style="margin:0; font-size:1.3rem; font-weight:800;">{{ item.event.title|default:"Python Weekend Workshop" }}</h3>
+      <div>
+        {% if item.is_passed %}<span class="pw-tag pw-passed">Passed</span>{% endif %}
+        <span class="pw-tag pw-{{ item.app.status }}">{{ item.app.get_status_display }}</span>
+      </div>
+    </div>
+
+    {% if item.app.status == "approved" and item.event %}
+    <p style="margin:.75rem 0 0; font-weight:600;">🎉 You're in! Here is everything you need for the workshop.</p>
+    {% elif item.app.status == "pending" %}
+    <p style="margin:.75rem 0 0; color:#475569;">Your application is under review. We'll email you once a decision is made.</p>
+    {% elif item.app.status == "rejected" %}
+    <p style="margin:.75rem 0 0; color:#475569;">Unfortunately we couldn't offer you a seat this time. Please apply for future editions.</p>
+    {% endif %}
+
+    {% if item.event %}
+    <div class="pw-grid">
+      <div><div class="pw-label">Date</div>{{ item.event.start_date|date:"M d, Y" }}{% if item.event.end_date and item.event.end_date.date != item.event.start_date.date %} – {{ item.event.end_date|date:"M d, Y" }}{% endif %}</div>
+      <div><div class="pw-label">Time</div>{{ item.event.start_date|time:"h:i A" }}</div>
+      <div><div class="pw-label">Venue</div>{{ item.event.venue_name|default:item.event.location|default:"To be announced" }}</div>
+      <div><div class="pw-label">City / Country</div>{{ item.event.city }}{% if item.event.country %}, {{ item.event.country }}{% endif %}</div>
+      <div><div class="pw-label">Applied on</div>{{ item.app.created_at|date:"M d, Y" }}</div>
+    </div>
+    <p style="margin:1.1rem 0 0;"><a class="pw-btn" href="{% url 'content:event_detail' item.event.slug %}">View event page</a></p>
+    {% endif %}
+  </div>
+  {% empty %}
+  <div class="pw-card">
+    <p style="margin:0 0 1rem;">We couldn't find any applications linked to your email address.</p>
+    <a class="pw-btn" href="/events/">Browse events</a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

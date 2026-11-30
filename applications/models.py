@@ -96,6 +96,40 @@ class EventApplication(models.Model):
             date_display = "To be announced"
             time_display = "To be announced"
 
+        portal_text = ""
+        portal_html = ""
+        if status == "approved":
+            from applications.participants import provision_participant_account
+            portal_url = f"{site_url}/portal/login/"
+            try:
+                p_user, p_password, _created = provision_participant_account(self)
+            except Exception as e:
+                logging.getLogger(__name__).error(f"Failed to provision participant account for {applicant_email}: {e}")
+                p_user, p_password = None, None
+            if p_user:
+                pwd_text = p_password if p_password else "(use your existing account password)"
+                portal_text = (
+                    f"Your Participant Portal:\n"
+                    f"- Login URL: {portal_url}\n"
+                    f"- Username: {p_user.username}\n"
+                    f"- Password: {pwd_text}\n\n"
+                    f"Log in to view your event details and application status. "
+                    f"You can change your password after logging in.\n\n"
+                )
+                pwd_html = (
+                    f'<code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(p_password)}</code>'
+                    if p_password else
+                    '<span style="color: #475569; font-style: italic;">Use your existing account password</span>'
+                )
+                portal_html = f"""
+              <div style="background-color: #fffbeb; border-left: 4px solid #FFB800; padding: 14px 18px; margin: 18px 0; font-size: 14px; color: #16213e; line-height: 1.6;">
+                <p style="margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; font-size: 12px; color: #64748b; letter-spacing: 0.5px;">Your Participant Portal</p>
+                <p style="margin: 0 0 6px 0;"><strong>Login URL:</strong> <a href="{portal_url}" style="color: #0284c7;">{portal_url}</a></p>
+                <p style="margin: 0 0 6px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(p_user.username)}</code></p>
+                <p style="margin: 0;"><strong>Password:</strong> {pwd_html}</p>
+              </div>
+              <p style="margin: 0 0 16px 0;">Log in to view your event details and application status. You can change your password after logging in.</p>"""
+
         if status == "approved":
             subject = f"Your application for {event_name} has been approved! 🎉"
             text_body = (
@@ -105,6 +139,7 @@ class EventApplication(models.Model):
                 f"- Venue: {venue_display}\n"
                 f"- Date: {date_display}\n"
                 f"- Time: {time_display}\n\n"
+                f"{portal_text}"
                 f"We look forward to having you with us! Please make sure to arrive on time with your laptop.\n\n"
                 f"Best regards,\nThe {site_name} Team\n"
                 f"{site_url}\n"
@@ -131,7 +166,7 @@ class EventApplication(models.Model):
                 <p style="margin: 0 0 6px 0;"><strong>Venue:</strong> {escape(venue_display)}</p>
                 <p style="margin: 0 0 6px 0;"><strong>Date:</strong> {escape(date_display)}</p>
                 <p style="margin: 0;"><strong>Time:</strong> {escape(time_display)}</p>
-              </div>
+              </div>{portal_html}
               <p style="margin: 0 0 16px 0;">We look forward to having you with us! Please ensure you arrive on time with your laptop and charger.</p>
               <p style="margin: 0;">Warm regards,<br><strong>The {site_name} Team</strong></p>
             </td>

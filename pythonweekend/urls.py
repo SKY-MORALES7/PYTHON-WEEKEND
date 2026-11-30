@@ -26,6 +26,8 @@ urlpatterns = [
     path("apply/organize/", RedirectView.as_view(url="/applications/organize/", permanent=False)),
     path("organise/", RedirectView.as_view(url="/applications/organize/", permanent=False)),
     path("organize/", RedirectView.as_view(url="/applications/organize/", permanent=False)),
+    path("portal/", RedirectView.as_view(url="/applications/portal/", permanent=False)),
+    path("portal/login/", RedirectView.as_view(url="/applications/portal/login/", permanent=False, query_string=True)),
 
 
     # Community
