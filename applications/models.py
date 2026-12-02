@@ -50,8 +50,8 @@ class EventApplication(models.Model):
         return f"{self.full_name} - {event_title} ({self.get_status_display()})"
 
 
-    def send_status_email(self):
-        """Dispatches approved or rejected email notifications safely via background thread."""
+    def send_status_email(self, sync=False):
+        """Dispatches approved or rejected email notifications safely via background thread (or synchronously when sync=True)."""
         import threading
         from django.utils.html import escape
         from core.security import is_email_sending_enabled
@@ -223,22 +223,31 @@ class EventApplication(models.Model):
 
         if not is_email_sending_enabled():
             logger.info(f"Outbound emails disabled via EMAIL_ENABLED=False. Skipping EventApplication {status} email to {applicant_email}.")
+            if sync:
+                raise RuntimeError("EMAIL_ENABLED is set to False in environment variables.")
             return
 
         def _send():
+            send_resend_email(
+                subject=subject,
+                message=text_body,
+                from_email=from_email,
+                recipient_list=[applicant_email],
+                html_message=html_body,
+            )
+            logger.info(f"EventApplication {status} email sent to {applicant_email}")
+
+        if sync:
+            _send()
+            return
+
+        def _send_async():
             try:
-                send_resend_email(
-                    subject=subject,
-                    message=text_body,
-                    from_email=from_email,
-                    recipient_list=[applicant_email],
-                    html_message=html_body,
-                )
-                logger.info(f"EventApplication {status} email sent to {applicant_email}")
+                _send()
             except Exception as e:
                 logger.error(f"Failed to send EventApplication {status} email to {applicant_email}: {e}")
 
-        threading.Thread(target=_send, daemon=True).start()
+        threading.Thread(target=_send_async, daemon=True).start()
 
     def clean(self):
         super().clean()

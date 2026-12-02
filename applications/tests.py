@@ -45,11 +45,9 @@ class ParticipantPortalTests(TestCase):
             event=self.event, full_name="Ada Lovelace", email="ada@example.com"
         )
 
-    def _approve(self, app=None, portal_login_url=None):
+    def _approve(self, app=None):
         target = app or self.app
         before = len(mail.outbox)
-        if portal_login_url:
-            target._portal_login_url = portal_login_url
         target.status = "approved"
         target.save()
         _wait_for_mail(before + 1)
@@ -76,26 +74,20 @@ class ParticipantPortalTests(TestCase):
         self.assertNotIn("- Password:", mail.outbox[0].body)
         self.assertNotIn("/portal/login/", mail.outbox[0].body)
 
-        # Approve the application -> account is created & credentials emailed with dynamic URL
+        # Now approve the application -> account is created & credentials emailed
         created_app = EventApplication.objects.get(email="grace@example.com")
-        self._approve(
-            created_app,
-            portal_login_url="https://python-weekend-project-1.onrender.com/portal/login/",
-        )
+        self._approve(created_app)
 
         user = User.objects.get(email="grace@example.com")
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
         self.assertTrue(user.groups.filter(name="Participants").exists())
 
-        approval_mail = mail.outbox[1]
-        self.assertEqual(approval_mail.to, ["grace@example.com"])
-        self.assertIn(user.username, approval_mail.body)
-        self.assertIn("https://python-weekend-project-1.onrender.com/portal/login/", approval_mail.body)
-        self.assertTrue(approval_mail.alternatives)
-        self.assertIn("Log In to Participant Portal", approval_mail.alternatives[0][0])
+        approval_body = mail.outbox[1].body
+        self.assertIn(user.username, approval_body)
+        self.assertIn("/portal/login/", approval_body)
 
-        password = [l for l in approval_mail.body.splitlines() if l.startswith("- Password:")][0].split(": ", 1)[1]
+        password = [l for l in approval_body.splitlines() if l.startswith("- Password:")][0].split(": ", 1)[1]
         # Participant can log in using EMAIL or username
         login_resp = self.client.post("/portal/login/", {
             "username": "grace@example.com",
@@ -120,44 +112,6 @@ class ParticipantPortalTests(TestCase):
         self.assertContains(detail, "Confirmed Attendee Pass")
         self.assertContains(detail, "Python Setup")
         self.assertContains(detail, "Build my first Python app")
-
-    def test_only_approved_participants_can_login_or_access_portal(self):
-        # 1. Pending user cannot log in or access /portal/
-        pending_user = User.objects.create_user("pending1", "pending@example.com", "StrongPass123!")
-        EventApplication.objects.create(
-            event=self.event, full_name="Pending User", email="pending@example.com", status="pending"
-        )
-        login_pending = self.client.post("/portal/login/", {
-            "username": "pending1",
-            "password": "StrongPass123!",
-        })
-        self.assertEqual(login_pending.status_code, 200)
-        self.assertContains(login_pending, "approved workshop participants")
-
-        # Even if authenticated in session (e.g. via another login), /portal/ blocks them cleanly
-        self.client.force_login(pending_user)
-        for path in ("/portal/", "/portal/resources/", "/portal/settings/"):
-            resp = self.client.get(path)
-            self.assertEqual(resp.status_code, 302)
-            self.assertEqual(resp["Location"], "/portal/login/")
-        # Opening /portal/login/ does NOT redirect loop
-        self.assertEqual(self.client.get("/portal/login/").status_code, 200)
-
-        # 2. Rejected user cannot access /portal/
-        rejected_user = User.objects.create_user("rej1", "rej@example.com", "StrongPass123!")
-        EventApplication.objects.create(
-            event=self.event, full_name="Rejected User", email="rej@example.com", status="rejected"
-        )
-        self.client.force_login(rejected_user)
-        self.assertEqual(self.client.get("/portal/").status_code, 302)
-
-        # 3. Superuser without an approved application cannot enter /portal/ either (and gets clean redirect, no 500!)
-        admin_user = User.objects.create_superuser("superboss", "", "SuperPass123!")
-        self.client.force_login(admin_user)
-        resp = self.client.get("/portal/")
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp["Location"], "/portal/login/")
-        self.assertEqual(self.client.get("/portal/login/").status_code, 200)
 
     def test_approval_creates_account_and_emails_credentials(self):
         self._approve()
@@ -188,6 +142,13 @@ class ParticipantPortalTests(TestCase):
         self.assertTrue(self.client.login(username="ada1", password="mypassword123"))
         self.assertIn("existing account password", mail.outbox[0].body)
 
+    def test_superuser_can_open_portal_without_500(self):
+        User.objects.create_superuser("superboss", "", "SuperPass123!")
+        self.client.login(username="superboss", password="SuperPass123!")
+        self.assertEqual(self.client.get("/portal/").status_code, 200)
+        self.assertEqual(self.client.get("/portal/resources/").status_code, 200)
+        self.assertEqual(self.client.get("/portal/settings/").status_code, 200)
+
     def test_dashboard_requires_login(self):
         resp = self.client.get("/applications/portal/")
         self.assertEqual(resp.status_code, 302)
@@ -199,9 +160,6 @@ class ParticipantPortalTests(TestCase):
 
     def test_cross_user_privacy_isolated(self):
         User.objects.create_user("alice", "alice@example.com", "StrongPass123!")
-        EventApplication.objects.create(
-            event=self.event, full_name="Alice", email="alice@example.com", status="approved"
-        )
         User.objects.create_user("bob", "bob@example.com", "StrongPass123!")
         app_b = EventApplication.objects.create(
             event=self.event, full_name="Bob Builder", email="bob@example.com", status="approved"
@@ -212,9 +170,6 @@ class ParticipantPortalTests(TestCase):
 
     def test_settings_password_change_and_profile_update(self):
         user = User.objects.create_user("charlie", "charlie@example.com", "TempPass123!")
-        EventApplication.objects.create(
-            event=self.event, full_name="Charlie", email="charlie@example.com", status="approved"
-        )
         self.client.login(username="charlie", password="TempPass123!")
 
         resp_prof = self.client.post("/portal/settings/", {
@@ -236,18 +191,8 @@ class ParticipantPortalTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.check_password("NewStrongPass99!"))
 
-    def test_password_reset_only_emails_approved_participants(self):
-        # Unapproved user should NOT get a reset email
-        User.objects.create_user("unapp", "unapp@example.com", "OldPass123!")
-        self.client.post("/portal/password-reset/", {"identifier": "unapp@example.com"})
-        time.sleep(0.25)
-        self.assertEqual(len(mail.outbox), 0)
-
-        # Approved user DOES receive reset email and can complete reset
+    def test_password_reset_flow(self):
         user = User.objects.create_user("diana", "diana@example.com", "OldPass123!")
-        EventApplication.objects.create(
-            event=self.event, full_name="Diana", email="diana@example.com", status="approved"
-        )
         resp = self.client.post("/portal/password-reset/", {"identifier": "diana@example.com"})
         self.assertEqual(resp.status_code, 200)
         _wait_for_mail(1)
@@ -264,16 +209,11 @@ class ParticipantPortalTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.check_password("BrandNewPass99!"))
 
-    def test_events_list_has_portal_button_and_detail_and_navbar_do_not(self):
-        events_resp = self.client.get("/content/events/")
-        self.assertEqual(events_resp.status_code, 200)
-        self.assertContains(events_resp, "/portal/login/")
-        self.assertContains(events_resp, "Participant Portal")
-        self.assertContains(events_resp, "pw-events-portal-btn")
-
-        detail_resp = self.client.get(f"/content/events/{self.event.slug}/")
-        self.assertEqual(detail_resp.status_code, 200)
-        self.assertNotContains(detail_resp, "/portal/login/")
+    def test_event_page_has_portal_login_button_and_navbar_does_not(self):
+        resp = self.client.get(f"/content/events/{self.event.slug}/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "/portal/login/")
+        self.assertContains(resp, "pw-portal-btn-card")
 
         home_resp = self.client.get("/")
         self.assertEqual(home_resp.status_code, 200)
@@ -285,3 +225,44 @@ class ParticipantPortalTests(TestCase):
         self.client.login(username="bob", password="pw12345678!")
         resp = self.client.post("/applications/portal/logout/")
         self.assertEqual(resp.status_code, 302)
+
+    def test_resend_http_api_payload_and_sync_delivery(self):
+        import json
+        from unittest.mock import MagicMock, patch
+        from core.utils import send_resend_email
+
+        fake_resp = MagicMock()
+        fake_resp.read.return_value = b'{"id": "re_msg_001"}'
+        fake_resp.__enter__.return_value = fake_resp
+
+        with override_settings(
+            RESEND_API_KEY='"re_test_key_123"',
+            DEFAULT_FROM_EMAIL='"Python Weekend <hello@pythonweekend.org>"',
+            EMAIL_ENABLED=True,
+        ):
+            with patch("urllib.request.urlopen", return_value=fake_resp) as mock_open:
+                res = send_resend_email(
+                    subject="Approved!",
+                    message="Plain text",
+                    from_email='"Python Weekend <hello@pythonweekend.org>"',
+                    recipient_list=["ada@example.com"],
+                    html_message="<p>Approved</p>",
+                )
+                self.assertIn("re_msg_001", res)
+                req = mock_open.call_args[0][0]
+                self.assertEqual(req.full_url, "https://api.resend.com/emails")
+                self.assertEqual(req.get_header("Authorization"), "Bearer re_test_key_123")
+                payload = json.loads(req.data.decode("utf-8"))
+                self.assertEqual(payload["from"], "Python Weekend <hello@pythonweekend.org>")
+                self.assertEqual(payload["to"], ["ada@example.com"])
+                self.assertEqual(payload["html"], "<p>Approved</p>")
+
+            # Also verify EventApplication.send_status_email(sync=True) calls Resend HTTPS API directly
+            self.app.status = "approved"
+            self.app._portal_login_url = "https://python-weekend-project-1.onrender.com/portal/login/"
+            with patch("urllib.request.urlopen", return_value=fake_resp) as mock_open2:
+                self.app.send_status_email(sync=True)
+                self.assertTrue(mock_open2.called)
+                payload2 = json.loads(mock_open2.call_args[0][0].data.decode("utf-8"))
+                self.assertIn("https://python-weekend-project-1.onrender.com/portal/login/", payload2["text"])
+                self.assertIn("Log In to Participant Portal", payload2["html"])

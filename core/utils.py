@@ -28,10 +28,14 @@ def send_resend_email(subject, message, from_email, recipient_list, html_message
     and prevents Gunicorn worker timeout kills.
     Falls back to standard Django send_mail if RESEND_API_KEY is not configured.
     """
-    api_key = (
+    import os
+    raw_key = (
         getattr(settings, "RESEND_API_KEY", "")
         or getattr(settings, "EMAIL_HOST_PASSWORD", "")
-    ).strip()
+        or os.environ.get("RESEND_API_KEY", "")
+    )
+    api_key = str(raw_key).strip().strip('"').strip("'")
+    clean_from = str(from_email or "").strip().strip('"').strip("'")
     recipients = recipient_list if isinstance(recipient_list, list) else [recipient_list]
     recipients = [str(r).strip() for r in recipients if r and str(r).strip()]
     if not recipients:
@@ -44,7 +48,7 @@ def send_resend_email(subject, message, from_email, recipient_list, html_message
         send_mail(
             subject=subject,
             message=message,
-            from_email=from_email,
+            from_email=clean_from,
             recipient_list=recipients,
             html_message=html_message,
             fail_silently=fail_silently,
@@ -59,7 +63,7 @@ def send_resend_email(subject, message, from_email, recipient_list, html_message
     }
 
     payload = {
-        "from": from_email,
+        "from": clean_from,
         "to": recipients,
         "subject": subject,
         "text": message,
@@ -74,6 +78,7 @@ def send_resend_email(subject, message, from_email, recipient_list, html_message
         with urllib.request.urlopen(req, timeout=12) as response:
             res_body = response.read().decode("utf-8")
             logger.info(f"Resend HTTP API email sent successfully to {recipients}: {res_body}")
+            return res_body
     except urllib.error.HTTPError as e:
         err_detail = e.read().decode("utf-8", errors="ignore")
         logger.error(f"Resend HTTP API returned HTTP {e.code}: {err_detail}. Falling back to send_mail...")
@@ -81,7 +86,7 @@ def send_resend_email(subject, message, from_email, recipient_list, html_message
             send_mail(
                 subject=subject,
                 message=message,
-                from_email=from_email,
+                from_email=clean_from,
                 recipient_list=recipients,
                 html_message=html_message,
                 fail_silently=fail_silently,
@@ -94,7 +99,7 @@ def send_resend_email(subject, message, from_email, recipient_list, html_message
         send_mail(
             subject=subject,
             message=message,
-            from_email=from_email,
+            from_email=clean_from,
             recipient_list=recipients,
             html_message=html_message,
             fail_silently=fail_silently,

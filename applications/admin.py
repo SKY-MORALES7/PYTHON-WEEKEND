@@ -88,7 +88,7 @@ class EventApplicationAdmin(admin.ModelAdmin):
         html_blocks.append("</div>")
         return mark_safe("".join(html_blocks))
 
-    actions = ["approve_applications", "reject_applications"]
+    actions = ["approve_applications", "reject_applications", "resend_approval_email"]
 
     def save_model(self, request, obj, form, change):
         obj._portal_login_url = request.build_absolute_uri("/portal/login/")
@@ -131,6 +131,40 @@ class EventApplicationAdmin(admin.ModelAdmin):
             )
         else:
             self.message_user(request, f"{count} application(s) rejected and notification emails sent.")
+
+    @admin.action(description="Resend approval & portal login email (approved only)")
+    def resend_approval_email(self, request, queryset):
+        from django.contrib import messages as django_messages
+        approved_qs = queryset.filter(status="approved")
+        portal_login_url = request.build_absolute_uri("/portal/login/")
+        sent = 0
+        errors = []
+        for app in approved_qs:
+            app._portal_login_url = portal_login_url
+            try:
+                app.send_status_email(sync=True)
+                sent += 1
+            except Exception as exc:
+                errors.append(f"{app.email}: {exc}")
+
+        if sent:
+            self.message_user(
+                request,
+                f"Approval & portal email delivered via Resend to {sent} approved participant(s).",
+                level=django_messages.SUCCESS,
+            )
+        if errors:
+            self.message_user(
+                request,
+                "Email delivery failed — " + "; ".join(errors),
+                level=django_messages.ERROR,
+            )
+        if not sent and not errors:
+            self.message_user(
+                request,
+                "No approved applications were selected.",
+                level=django_messages.WARNING,
+            )
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "event" and not request.user.is_superuser:
