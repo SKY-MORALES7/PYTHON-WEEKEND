@@ -35,14 +35,6 @@ class EventApplication(models.Model):
         blank=True,
         related_name="event_applications"
     )
-    user = models.ForeignKey(
-        User,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="event_applications",
-        help_text="Linked participant portal user account"
-    )
     full_name = models.CharField(max_length=150)
     email = models.EmailField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
@@ -795,38 +787,6 @@ class OrganizerApplication(models.Model):
                     logger.error(f"Failed to send rejection email to {email}: {e}")
 
         threading.Thread(target=_send_rejection_emails, daemon=True).start()
-
-
-# ─────────────────────────────────────────────
-#  PARTICIPANT PROFILE (Participant Portal)
-# ─────────────────────────────────────────────
-
-class ParticipantProfile(models.Model):
-    """Stores portal-specific metadata for non-staff event participants."""
-
-    user = models.OneToOneField(
-        User,
-        on_delete=models.CASCADE,
-        related_name="participant_profile",
-    )
-    must_change_password = models.BooleanField(
-        default=True,
-        help_text="Prompts the participant to replace their temporary generated password after first login.",
-    )
-    bio = models.CharField(
-        max_length=300,
-        blank=True,
-        help_text="Optional short introduction shown on the participant's profile.",
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        verbose_name = "Participant profile"
-        verbose_name_plural = "Participant profiles"
-
-    def __str__(self):
-        return f"ParticipantProfile({self.user.username})"
 
 
 

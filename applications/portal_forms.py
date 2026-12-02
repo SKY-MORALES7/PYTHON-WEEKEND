@@ -55,7 +55,7 @@ class PortalAuthenticationForm(AuthenticationForm):
 
 
 class PortalProfileForm(forms.Form):
-    """Lets participants update their display name and short bio."""
+    """Lets participants update their display name."""
 
     first_name = forms.CharField(
         label="First Name",
@@ -68,15 +68,6 @@ class PortalProfileForm(forms.Form):
         max_length=150,
         required=False,
         widget=forms.TextInput(attrs={"placeholder": "Your last name"}),
-    )
-    bio = forms.CharField(
-        label="Short Bio (Optional)",
-        max_length=300,
-        required=False,
-        widget=forms.Textarea(attrs={
-            "rows": 3,
-            "placeholder": "What are you excited to build with Python & AI?",
-        }),
     )
 
 

@@ -35,16 +35,12 @@
   </div>
 
   <!-- Password Change Card -->
-  <div class="pw-card {% if profile.must_change_password %}pw-card-accent-yellow{% endif %}">
+  <div class="pw-card">
     <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.45rem; font-weight:800; text-transform:uppercase; margin:0 0 .3rem;">
       Change Password
     </h2>
     <p class="pw-subtitle" style="margin-bottom:1.25rem;">
-      {% if profile.must_change_password %}
-        Replace your temporary password with a private password you'll remember.
-      {% else %}
-        Keep your Participant Portal account secure with a strong password.
-      {% endif %}
+      Keep your Participant Portal account secure with a personal password you'll remember.
     </p>
 
     <form method="post" novalidate>

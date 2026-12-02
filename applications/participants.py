@@ -1,8 +1,9 @@
 """Participant portal account & email helpers.
 
-Provisions non-staff Django User accounts (is_staff=False, is_superuser=False)
-for event applicants so they can log into the dedicated Participant Portal
-(/portal/) without ever having access to /admin/.
+When an organizer approves an attendee application, a non-staff Django User
+account (is_staff=False, is_superuser=False) is provisioned for the participant
+(or reused if one already exists for the email) so they can log into the
+dedicated Participant Portal (/portal/) without ever having access to /admin/.
 """
 import logging
 import re
@@ -13,7 +14,6 @@ import threading
 from django.conf import settings
 from django.contrib.auth.models import Group, User
 from django.contrib.auth.tokens import default_token_generator
-from django.db.models import Q
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.html import escape
@@ -38,22 +38,12 @@ def _generate_username(full_name):
             return candidate
 
 
-def get_or_create_participant_profile(user, default_must_change=False):
-    from .models import ParticipantProfile
-
-    profile, _ = ParticipantProfile.objects.get_or_create(
-        user=user,
-        defaults={"must_change_password": default_must_change},
-    )
-    return profile
-
-
 def provision_participant_account(application):
     """Return (user, plain_password_or_None, created).
 
+    - Called ONLY when an attendee application is approved.
     - Always keeps is_staff=False and is_superuser=False for newly created
       participant accounts so /admin/ remains inaccessible.
-    - Links application.user to the resolved User record.
     - Existing accounts (returning participants or organizers using the same
       email) are NEVER modified and their current password is preserved.
     """
@@ -67,10 +57,6 @@ def provision_participant_account(application):
     if user:
         if not user.is_staff:
             user.groups.add(participants_group)
-        get_or_create_participant_profile(user, default_must_change=False)
-        if application.pk and application.user_id != user.pk:
-            application.user = user
-            application.__class__.objects.filter(pk=application.pk).update(user=user)
         return user, None, False
 
     parts = (application.full_name or "").strip().split(" ", 1)
@@ -85,31 +71,20 @@ def provision_participant_account(application):
         is_superuser=False,
     )
     user.groups.add(participants_group)
-    get_or_create_participant_profile(user, default_must_change=True)
-
-    if application.pk and application.user_id != user.pk:
-        application.user = user
-        application.__class__.objects.filter(pk=application.pk).update(user=user)
-
     return user, password, True
 
 
 def get_participant_applications(user):
-    """Return all EventApplications strictly belonging to this user."""
+    """Return all EventApplications strictly belonging to this user's email."""
     from .models import EventApplication
 
-    if not user or not user.is_authenticated:
+    if not user or not user.is_authenticated or not user.email:
         return EventApplication.objects.none()
 
-    filters = Q(user=user)
-    if user.email:
-        filters |= Q(email__iexact=user.email)
-
     return (
-        EventApplication.objects.filter(filters)
+        EventApplication.objects.filter(email__iexact=user.email)
         .select_related("event", "form")
         .prefetch_related("answers__question")
-        .distinct()
         .order_by("-created_at", "-id")
     )
 

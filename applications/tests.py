@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from content.models import Event
-from .models import Answer, EventApplication, Form, ParticipantProfile, Question
+from .models import EventApplication, Form, Question
 
 
 def _wait_for_mail(expected_count=1, timeout=5.0):
@@ -52,7 +52,7 @@ class ParticipantPortalTests(TestCase):
         target.save()
         _wait_for_mail(before + 1)
 
-    def test_application_submission_provisions_account_and_emails_credentials(self):
+    def test_application_submission_does_not_create_account_until_approved(self):
         app_form = Form.objects.create(event=self.event, text_header="Apply for Lagos", is_open=True)
         q_name = app_form.questions.get(title="Full Name")
         q_email = app_form.questions.get(title="Email Address")
@@ -69,21 +69,26 @@ class ParticipantPortalTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         _wait_for_mail(1)
 
+        # No account & no credentials sent on initial submission
+        self.assertFalse(User.objects.filter(email="grace@example.com").exists())
+        self.assertNotIn("- Password:", mail.outbox[0].body)
+        self.assertNotIn("/portal/login/", mail.outbox[0].body)
+
+        # Now approve the application -> account is created & credentials emailed
+        created_app = EventApplication.objects.get(email="grace@example.com")
+        self._approve(created_app)
+
         user = User.objects.get(email="grace@example.com")
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
         self.assertTrue(user.groups.filter(name="Participants").exists())
-        self.assertTrue(user.participant_profile.must_change_password)
 
-        created_app = EventApplication.objects.get(email="grace@example.com")
-        self.assertEqual(created_app.user_id, user.pk)
+        approval_body = mail.outbox[1].body
+        self.assertIn(user.username, approval_body)
+        self.assertIn("/portal/login/", approval_body)
 
-        body = mail.outbox[0].body
-        self.assertIn(user.username, body)
-        self.assertIn("/portal/login/", body)
-
-        password = [l for l in body.splitlines() if l.startswith("- Password:")][0].split(": ", 1)[1]
-        # Log in with EMAIL (not just username) via /portal/login/
+        password = [l for l in approval_body.splitlines() if l.startswith("- Password:")][0].split(": ", 1)[1]
+        # Participant can log in using EMAIL or username
         login_resp = self.client.post("/portal/login/", {
             "username": "grace@example.com",
             "password": password,
@@ -96,26 +101,19 @@ class ParticipantPortalTests(TestCase):
         self.assertEqual(admin_resp.status_code, 302)
         self.assertIn("/admin/login/", admin_resp["Location"])
 
-        # Dashboard shows Pending status & security password reminder
+        # Dashboard and detail page show pass, schedule, and submitted answers
         dash = self.client.get("/portal/")
         self.assertEqual(dash.status_code, 200)
         self.assertContains(dash, "Python Weekend - Lagos")
-        self.assertContains(dash, "Pending")
-        self.assertContains(dash, "temporary generated password")
+        self.assertContains(dash, "Approved")
 
-        # Detail page shows submitted answers
         detail = self.client.get(f"/portal/applications/{created_app.pk}/")
         self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Confirmed Attendee Pass")
+        self.assertContains(detail, "Python Setup")
         self.assertContains(detail, "Build my first Python app")
 
-        # Approve in admin -> dashboard & detail page now unlock pass & schedule
-        self._approve(created_app)
-        detail_after = self.client.get(f"/portal/applications/{created_app.pk}/")
-        self.assertEqual(detail_after.status_code, 200)
-        self.assertContains(detail_after, "Confirmed Attendee Pass")
-        self.assertContains(detail_after, "Python Setup")
-
-    def test_approval_creates_account_and_emails_credentials_for_legacy_app(self):
+    def test_approval_creates_account_and_emails_credentials(self):
         self._approve()
         user = User.objects.get(email="ada@example.com")
         self.assertFalse(user.is_staff)
@@ -132,7 +130,7 @@ class ParticipantPortalTests(TestCase):
         self.assertContains(resp, "Python Weekend - Lagos")
         self.assertContains(resp, "Approved")
 
-    def test_no_account_created_on_rejection(self):
+    def test_no_account_before_approval_or_on_rejection(self):
         self.app.status = "rejected"
         self.app.save()
         time.sleep(0.3)
@@ -144,6 +142,13 @@ class ParticipantPortalTests(TestCase):
         self.assertTrue(self.client.login(username="ada1", password="mypassword123"))
         self.assertIn("existing account password", mail.outbox[0].body)
 
+    def test_superuser_can_open_portal_without_500(self):
+        User.objects.create_superuser("superboss", "", "SuperPass123!")
+        self.client.login(username="superboss", password="SuperPass123!")
+        self.assertEqual(self.client.get("/portal/").status_code, 200)
+        self.assertEqual(self.client.get("/portal/resources/").status_code, 200)
+        self.assertEqual(self.client.get("/portal/settings/").status_code, 200)
+
     def test_dashboard_requires_login(self):
         resp = self.client.get("/applications/portal/")
         self.assertEqual(resp.status_code, 302)
@@ -154,29 +159,36 @@ class ParticipantPortalTests(TestCase):
         self.assertIn("/portal/login/", resp_root["Location"])
 
     def test_cross_user_privacy_isolated(self):
-        user_a = User.objects.create_user("alice", "alice@example.com", "StrongPass123!")
-        user_b = User.objects.create_user("bob", "bob@example.com", "StrongPass123!")
+        User.objects.create_user("alice", "alice@example.com", "StrongPass123!")
+        User.objects.create_user("bob", "bob@example.com", "StrongPass123!")
         app_b = EventApplication.objects.create(
-            event=self.event, user=user_b, full_name="Bob Builder", email="bob@example.com", status="approved"
+            event=self.event, full_name="Bob Builder", email="bob@example.com", status="approved"
         )
         self.client.login(username="alice", password="StrongPass123!")
         resp = self.client.get(f"/portal/applications/{app_b.pk}/")
         self.assertEqual(resp.status_code, 404)
 
-    def test_settings_password_change_clears_must_change_flag(self):
+    def test_settings_password_change_and_profile_update(self):
         user = User.objects.create_user("charlie", "charlie@example.com", "TempPass123!")
-        ParticipantProfile.objects.create(user=user, must_change_password=True)
         self.client.login(username="charlie", password="TempPass123!")
 
-        resp = self.client.post("/portal/settings/", {
+        resp_prof = self.client.post("/portal/settings/", {
+            "action": "update_profile",
+            "first_name": "Charles",
+            "last_name": "Babbage",
+        })
+        self.assertEqual(resp_prof.status_code, 302)
+        user.refresh_from_db()
+        self.assertEqual(user.first_name, "Charles")
+
+        resp_pw = self.client.post("/portal/settings/", {
             "action": "change_password",
             "old_password": "TempPass123!",
             "new_password1": "NewStrongPass99!",
             "new_password2": "NewStrongPass99!",
         })
-        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp_pw.status_code, 302)
         user.refresh_from_db()
-        self.assertFalse(user.participant_profile.must_change_password)
         self.assertTrue(user.check_password("NewStrongPass99!"))
 
     def test_password_reset_flow(self):
@@ -201,7 +213,7 @@ class ParticipantPortalTests(TestCase):
         resp = self.client.get(f"/content/events/{self.event.slug}/")
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "/portal/login/")
-        self.assertContains(resp, "Participant Portal Login")
+        self.assertContains(resp, "pw-portal-btn-card")
 
         home_resp = self.client.get("/")
         self.assertEqual(home_resp.status_code, 200)

@@ -5,6 +5,72 @@
 
 {% block content %}
 
+<style>
+  .pw-portal-btn-hero {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.5rem !important;
+    background-color: #FFD43B !important;
+    color: #16213e !important;
+    border: 2px solid #16213e !important;
+    box-shadow: 4px 4px 0 #16213e !important;
+    padding: 0.55rem 1.1rem !important;
+    font-family: "Martian Mono", monospace !important;
+    font-size: 0.75rem !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    text-decoration: none !important;
+    transition: all 0.15s ease !important;
+  }
+  .pw-portal-btn-hero:hover {
+    background-color: #FFE066 !important;
+    color: #16213e !important;
+    transform: translate(1.5px, 1.5px) !important;
+    box-shadow: 2px 2px 0 #16213e !important;
+  }
+  .pw-portal-btn-nav {
+    background-color: #16213e !important;
+    color: #ffffff !important;
+    border: 1.5px solid #16213e !important;
+    box-shadow: 2px 2px 0 #FFD43B !important;
+    padding: 0.25rem 0.75rem !important;
+    text-decoration: none !important;
+    transition: all 0.15s ease !important;
+    white-space: nowrap !important;
+  }
+  .pw-portal-btn-nav:hover {
+    background-color: #FFD43B !important;
+    color: #16213e !important;
+    box-shadow: 2px 2px 0 #16213e !important;
+  }
+  .pw-portal-btn-card {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.5rem !important;
+    background-color: #ffffff !important;
+    color: #16213e !important;
+    border: 2px solid #16213e !important;
+    box-shadow: 4px 4px 0 #16213e !important;
+    padding: 0.75rem 1.5rem !important;
+    font-family: "Martian Mono", monospace !important;
+    font-size: 0.75rem !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    text-decoration: none !important;
+    transition: all 0.15s ease !important;
+  }
+  .pw-portal-btn-card:hover {
+    background-color: #16213e !important;
+    color: #FFD43B !important;
+    transform: translate(1.5px, 1.5px) !important;
+    box-shadow: 2px 2px 0 #16213e !important;
+  }
+</style>
+
 <!-- ── HERO ── -->
 <section class="relative min-h-[45vh] md:min-h-[50vh] flex items-end overflow-hidden border-b-2.5 border-shield-navy bg-shield-navy" style="background-color: #16213E;">
   {% if event.image %}
@@ -38,7 +104,7 @@
     </div>
     <div class="mt-5 flex flex-wrap gap-3">
       <a href="{% if request.user.is_authenticated %}/portal/{% else %}/portal/login/{% endif %}"
-         class="inline-flex items-center gap-2 bg-[#FFD43B] border-2 border-shield-navy px-4 py-2 text-shield-navy font-mono text-xs font-bold uppercase tracking-wider shadow-brutal-sm hover:bg-white transition-all">
+         class="pw-portal-btn-hero">
         {% if request.user.is_authenticated %}Open Participant Portal &rarr;{% else %}Participant Portal Login &rarr;{% endif %}
       </a>
     </div>
@@ -60,7 +126,7 @@
     {% else %}
       <a href="#apply" class="text-slate-600 bg-slate-200 px-3 py-1 border border-shield-navy shadow-brutal-sm transition-all whitespace-nowrap">Applications Closed</a>
     {% endif %}
-    <a href="{% if request.user.is_authenticated %}/portal/{% else %}/portal/login/{% endif %}" class="text-white bg-shield-navy px-3 py-1 border border-shield-navy shadow-brutal-sm hover:bg-shield-blue transition-all whitespace-nowrap">
+    <a href="{% if request.user.is_authenticated %}/portal/{% else %}/portal/login/{% endif %}" class="pw-portal-btn-nav">
       {% if request.user.is_authenticated %}My Participant Portal &rarr;{% else %}Participant Login &rarr;{% endif %}
     </a>
   </div>
@@ -315,10 +381,10 @@
         <!-- Participant Portal Login CTA -->
         <div class="mt-8 pt-6 border-t-2 border-shield-navy/15 max-w-md mx-auto">
           <p class="font-body text-shield-navy text-sm font-semibold mb-3">
-            Already applied or approved for this workshop?
+            Already approved for this workshop?
           </p>
           <a href="{% if request.user.is_authenticated %}/portal/{% else %}/portal/login/{% endif %}"
-             class="inline-flex items-center justify-center gap-2 bg-white border-2 border-shield-navy px-6 py-3 text-shield-navy font-mono text-xs font-bold uppercase tracking-wider shadow-brutal-sm hover:bg-shield-navy hover:text-white transition-all w-full sm:w-auto">
+             class="pw-portal-btn-card">
             {% if request.user.is_authenticated %}Open My Participant Portal &rarr;{% else %}Participant Portal Login &rarr;{% endif %}
           </a>
         </div>
@@ -347,10 +413,10 @@
         <!-- Participant Portal Login CTA (still accessible after applications close) -->
         <div class="mt-8 pt-6 border-t-2 border-shield-navy/15 max-w-md mx-auto">
           <p class="font-body text-shield-navy text-sm font-semibold mb-3">
-            Already applied or approved? Access your event pass and schedule:
+            Already approved? Access your event pass and schedule:
           </p>
           <a href="{% if request.user.is_authenticated %}/portal/{% else %}/portal/login/{% endif %}"
-             class="inline-flex items-center justify-center gap-2 bg-[#FFD43B] border-2 border-shield-navy px-6 py-3 text-shield-navy font-mono text-xs font-bold uppercase tracking-wider shadow-brutal-sm hover:shadow-brutal-hover hover:translate-x-[1px] hover:translate-y-[1px] transition-all w-full sm:w-auto">
+             class="pw-portal-btn-card">
             {% if request.user.is_authenticated %}Open My Participant Portal &rarr;{% else %}Participant Portal Login &rarr;{% endif %}
           </a>
         </div>

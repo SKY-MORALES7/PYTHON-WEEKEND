@@ -14,7 +14,6 @@ from tutorials.models import Tutorial
 
 from .models import Answer
 from .participants import (
-    get_or_create_participant_profile,
     get_participant_applications,
     send_participant_password_reset_email,
 )
@@ -55,7 +54,6 @@ class PortalLoginView(LoginView):
 
 @login_required(login_url="/portal/login/")
 def dashboard(request):
-    profile = get_or_create_participant_profile(request.user, default_must_change=False)
     applications = get_participant_applications(request.user)
     now = timezone.now()
 
@@ -63,7 +61,12 @@ def dashboard(request):
     upcoming_count = 0
     for app in applications:
         ev = app.event
-        is_passed = bool(ev and ((ev.end_date and ev.end_date < now) or (not ev.end_date and ev.start_date and ev.start_date < now)))
+        is_passed = bool(
+            ev and (
+                (ev.end_date and ev.end_date < now)
+                or (not ev.end_date and ev.start_date and ev.start_date < now)
+            )
+        )
         if ev and not is_passed and app.status == "approved":
             upcoming_count += 1
         items.append({
@@ -79,7 +82,6 @@ def dashboard(request):
 
     return render(request, "portal/dashboard.html", {
         "active_nav": "dashboard",
-        "profile": profile,
         "items": items,
         "total_count": len(items),
         "approved_count": approved_count,
@@ -91,14 +93,18 @@ def dashboard(request):
 
 @login_required(login_url="/portal/login/")
 def application_detail(request, pk):
-    profile = get_or_create_participant_profile(request.user, default_must_change=False)
     app = get_participant_applications(request.user).filter(pk=pk).first()
     if app is None:
         raise Http404("Application not found.")
 
     ev = app.event
     now = timezone.now()
-    is_passed = bool(ev and ((ev.end_date and ev.end_date < now) or (not ev.end_date and ev.start_date and ev.start_date < now)))
+    is_passed = bool(
+        ev and (
+            (ev.end_date and ev.end_date < now)
+            or (not ev.end_date and ev.start_date and ev.start_date < now)
+        )
+    )
 
     answers = list(app.answers.select_related("question").all())
     if not answers and app.form:
@@ -132,7 +138,6 @@ def application_detail(request, pk):
 
     return render(request, "portal/application_detail.html", {
         "active_nav": "dashboard",
-        "profile": profile,
         "app": app,
         "event": ev,
         "is_passed": is_passed,
@@ -144,36 +149,31 @@ def application_detail(request, pk):
 
 @login_required(login_url="/portal/login/")
 def resources(request):
-    profile = get_or_create_participant_profile(request.user, default_must_change=False)
-    workshop_tutorials = Tutorial.objects.filter(
-        published=True,
-        resource_type="workshop_tutorial",
-    ).order_by("id")
-    extensions = Tutorial.objects.filter(
-        published=True,
-        resource_type="extension",
-    ).order_by("id")
-    other_tutorials = Tutorial.objects.filter(published=True).exclude(
-        resource_type__in=["workshop_tutorial", "extension"]
-    ).order_by("-created_at")[:6]
+    try:
+        workshop_tutorials = Tutorial.objects.filter(
+            published=True,
+            resource_type="workshop_tutorial",
+        ).order_by("id")
+        extensions = Tutorial.objects.filter(
+            published=True,
+            resource_type="extension",
+        ).order_by("id")
+    except Exception:
+        workshop_tutorials = Tutorial.objects.none()
+        extensions = Tutorial.objects.none()
 
     return render(request, "portal/resources.html", {
         "active_nav": "resources",
-        "profile": profile,
         "workshop_tutorials": workshop_tutorials,
         "extensions": extensions,
-        "other_tutorials": other_tutorials,
     })
 
 
 @login_required(login_url="/portal/login/")
 def settings_view(request):
-    profile = get_or_create_participant_profile(request.user, default_must_change=False)
-
     profile_form = PortalProfileForm(initial={
         "first_name": request.user.first_name,
         "last_name": request.user.last_name,
-        "bio": profile.bio,
     })
     password_form = PortalPasswordChangeForm(request.user)
 
@@ -185,8 +185,6 @@ def settings_view(request):
                 request.user.first_name = profile_form.cleaned_data["first_name"].strip()
                 request.user.last_name = profile_form.cleaned_data["last_name"].strip()
                 request.user.save(update_fields=["first_name", "last_name"])
-                profile.bio = profile_form.cleaned_data["bio"].strip()
-                profile.save(update_fields=["bio", "updated_at"])
                 messages.success(request, "Your profile details have been updated.")
                 return redirect("/portal/settings/")
         elif action == "change_password":
@@ -194,15 +192,11 @@ def settings_view(request):
             if password_form.is_valid():
                 user = password_form.save()
                 update_session_auth_hash(request, user)
-                if profile.must_change_password:
-                    profile.must_change_password = False
-                    profile.save(update_fields=["must_change_password", "updated_at"])
                 messages.success(request, "Your password has been updated successfully.")
                 return redirect("/portal/settings/")
 
     return render(request, "portal/settings.html", {
         "active_nav": "settings",
-        "profile": profile,
         "profile_form": profile_form,
         "password_form": password_form,
     })
@@ -210,19 +204,14 @@ def settings_view(request):
 
 @login_required(login_url="/portal/login/")
 def change_password(request):
-    profile = get_or_create_participant_profile(request.user, default_must_change=False)
     form = PortalPasswordChangeForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
         update_session_auth_hash(request, user)
-        if profile.must_change_password:
-            profile.must_change_password = False
-            profile.save(update_fields=["must_change_password", "updated_at"])
         messages.success(request, "Your password has been updated.")
         return redirect("/portal/")
     return render(request, "portal/password_change.html", {
         "active_nav": "settings",
-        "profile": profile,
         "form": form,
     })
 
@@ -274,11 +263,7 @@ def password_reset_confirm(request, uidb64, token):
     form = PortalSetPasswordForm(user, request.POST or None) if validlink else None
 
     if validlink and request.method == "POST" and form.is_valid():
-        saved_user = form.save()
-        profile = get_or_create_participant_profile(saved_user, default_must_change=False)
-        if profile.must_change_password:
-            profile.must_change_password = False
-            profile.save(update_fields=["must_change_password", "updated_at"])
+        form.save()
         messages.success(request, "Your password has been reset. You can now log in with your new password.")
         return redirect("/portal/login/")
 

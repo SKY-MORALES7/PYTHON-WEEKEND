@@ -14,15 +14,15 @@
   </div>
 </div>
 
-{% if profile.must_change_password %}
+{% if not request.user.is_staff %}
 <div class="pw-card pw-card-accent-yellow" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
   <div>
-    <div class="pw-label" style="color:#92400e;">Security Reminder</div>
+    <div class="pw-label" style="color:#92400e;">Account Tip</div>
     <p style="margin:.2rem 0 0; font-weight:700; font-size:.95rem;">
-      You are currently using a temporary generated password. Please set your own personal password to keep your account secure.
+      First time signing in? You can update your temporary password anytime from Account &amp; Security.
     </p>
   </div>
-  <a href="/portal/settings/" class="pw-btn pw-btn-navy">Update Password &rarr;</a>
+  <a href="/portal/settings/" class="pw-btn pw-btn-navy">Manage Password &rarr;</a>
 </div>
 {% endif %}
 
@@ -85,11 +85,11 @@
   <div class="pw-grid">
     <div>
       <div class="pw-label">Date</div>
-      <strong>{{ item.event.start_date|date:"M d, Y" }}{% if item.event.end_date and item.event.end_date.date != item.event.start_date.date %} – {{ item.event.end_date|date:"M d, Y" }}{% endif %}</strong>
+      <strong>{% if item.event.start_date %}{{ item.event.start_date|date:"M d, Y" }}{% if item.event.end_date and item.event.end_date.date != item.event.start_date.date %} – {{ item.event.end_date|date:"M d, Y" }}{% endif %}{% else %}TBA{% endif %}</strong>
     </div>
     <div>
       <div class="pw-label">Start Time</div>
-      <strong>{{ item.event.start_date|time:"h:i A" }}</strong>
+      <strong>{% if item.event.start_date %}{{ item.event.start_date|time:"h:i A" }}{% else %}TBA{% endif %}</strong>
     </div>
     <div>
       <div class="pw-label">Venue</div>
@@ -106,7 +106,7 @@
     <a href="/portal/applications/{{ item.app.id }}/" class="pw-btn {% if item.app.status == 'approved' %}pw-btn-navy{% endif %}">
       {% if item.app.status == "approved" %}Open Event Pass &amp; Schedule &rarr;{% else %}View Application Details &rarr;{% endif %}
     </a>
-    {% if item.event %}
+    {% if item.event and item.event.slug %}
     <a href="{% url 'content:event_detail' item.event.slug %}" class="pw-btn pw-btn-light">Public Event Page</a>
     {% endif %}
   </div>
