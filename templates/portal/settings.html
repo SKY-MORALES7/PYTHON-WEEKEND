@@ -1,0 +1,67 @@
+{% extends "portal/_base_portal.html" %}
+{% block title %}Account & Security — Participant Portal{% endblock %}
+
+{% block portal_content %}
+<div class="pw-page-head">
+  <div>
+    <span class="pw-tag pw-blue-tag">Account Settings</span>
+    <h1 class="pw-title">Account &amp; Security</h1>
+    <p class="pw-subtitle">Manage your display name and update your Participant Portal password.</p>
+  </div>
+</div>
+
+<div class="pw-two-col">
+  <!-- Profile Details Card -->
+  <div class="pw-card">
+    <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.45rem; font-weight:800; text-transform:uppercase; margin:0 0 .3rem;">
+      My Profile
+    </h2>
+    <p class="pw-subtitle" style="margin-bottom:1.25rem;">
+      Username: <strong>{{ request.user.username }}</strong> &bull; Email: <strong>{{ request.user.email }}</strong>
+    </p>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_profile" />
+      {% for field in profile_form %}
+      <div class="pw-field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for err in field.errors %}<div class="pw-error">{{ err }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="pw-btn">Save Profile</button>
+    </form>
+  </div>
+
+  <!-- Password Change Card -->
+  <div class="pw-card {% if profile.must_change_password %}pw-card-accent-yellow{% endif %}">
+    <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.45rem; font-weight:800; text-transform:uppercase; margin:0 0 .3rem;">
+      Change Password
+    </h2>
+    <p class="pw-subtitle" style="margin-bottom:1.25rem;">
+      {% if profile.must_change_password %}
+        Replace your temporary password with a private password you'll remember.
+      {% else %}
+        Keep your Participant Portal account secure with a strong password.
+      {% endif %}
+    </p>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="change_password" />
+      {% for field in password_form %}
+      <div class="pw-field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for err in field.errors %}<div class="pw-error">{{ err }}</div>{% endfor %}
+        {% if field.help_text %}
+          <div style="font-size:.75rem; color:#64748b; margin-top:.3rem; line-height:1.4;">{{ field.help_text|safe }}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="pw-btn pw-btn-navy">Update Password</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

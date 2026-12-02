@@ -1,0 +1,93 @@
+{% extends "portal/_base_portal.html" %}
+{% block title %}Learning Hub — Participant Portal{% endblock %}
+
+{% block portal_content %}
+<div class="pw-page-head">
+  <div>
+    <span class="pw-tag pw-blue-tag">Workshop Prep</span>
+    <h1 class="pw-title">Learning Hub</h1>
+    <p class="pw-subtitle">Everything you need to install Python, follow along with the workshop, and keep building afterwards.</p>
+  </div>
+  <a href="/resources/python-ai-tutorial/" class="pw-btn">Start Main Tutorial &rarr;</a>
+</div>
+
+<div class="pw-card pw-card-accent-yellow">
+  <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.45rem; font-weight:800; text-transform:uppercase; margin:0 0 .5rem;">
+    Workshop Quick-Start Checklist
+  </h2>
+  <div class="pw-grid" style="margin-top:.75rem;">
+    <div style="background:#fff; border:2px solid #16213e; padding:1rem;">
+      <div class="pw-label">Step 1</div>
+      <strong>Install Python 3.12+</strong>
+      <p style="margin:.35rem 0 0; font-size:.85rem; color:#475569;">Download the latest Python installer from python.org and check "Add Python to PATH".</p>
+    </div>
+    <div style="background:#fff; border:2px solid #16213e; padding:1rem;">
+      <div class="pw-label">Step 2</div>
+      <strong>Install VS Code</strong>
+      <p style="margin:.35rem 0 0; font-size:.85rem; color:#475569;">Install Visual Studio Code and the official Python extension before workshop day.</p>
+    </div>
+    <div style="background:#fff; border:2px solid #16213e; padding:1rem;">
+      <div class="pw-label">Step 3</div>
+      <strong>Review Core Guide</strong>
+      <p style="margin:.35rem 0 0; font-size:.85rem; color:#475569;">Skim the <a href="/resources/python-ai-tutorial/" style="color:#306998; font-weight:700; text-decoration:underline;">Python &amp; AI Tutorial</a> so you know what we will build together.</p>
+    </div>
+  </div>
+</div>
+
+{% if workshop_tutorials %}
+<h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-weight:800; text-transform:uppercase; font-size:1.4rem; margin:0 0 1rem; border-left:5px solid #306998; padding-left:.75rem;">
+  Python &amp; AI Tutorial Chapters
+</h2>
+<div class="pw-two-col" style="margin-bottom:1.5rem;">
+  {% for tut in workshop_tutorials %}
+  <div class="pw-card" style="margin-bottom:0; display:flex; flex-direction:column; justify-content:space-between;">
+    <div>
+      <div style="display:flex; justify-content:space-between; gap:.5rem; margin-bottom:.6rem;">
+        <span class="pw-tag pw-pending">{{ tut.get_difficulty_display }}</span>
+        {% if tut.estimated_minutes %}
+        <span style="font-family:'Martian Mono',monospace; font-size:.68rem; color:#64748b; font-weight:700;">{{ tut.estimated_minutes }} min</span>
+        {% endif %}
+      </div>
+      <h3 style="margin:0 0 .45rem; font-family:'Barlow Semi Condensed',sans-serif; font-size:1.35rem; font-weight:800; text-transform:uppercase;">{{ tut.title }}</h3>
+      {% if tut.excerpt %}
+      <p style="margin:0 0 1rem; font-size:.9rem; color:#475569; line-height:1.55;">{{ tut.excerpt|truncatewords:24 }}</p>
+      {% endif %}
+    </div>
+    <div>
+      <a href="{% url 'tutorials:tutorial_detail' tut.slug %}" class="pw-btn pw-btn-light">Open Chapter &rarr;</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if extensions %}
+<h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-weight:800; text-transform:uppercase; font-size:1.4rem; margin:0 0 1rem; border-left:5px solid #FFB800; padding-left:.75rem;">
+  Bonus Extensions
+</h2>
+<div class="pw-two-col" style="margin-bottom:1.5rem;">
+  {% for tut in extensions %}
+  <div class="pw-card" style="margin-bottom:0; display:flex; flex-direction:column; justify-content:space-between;">
+    <div>
+      <span class="pw-tag pw-blue-tag" style="margin-bottom:.6rem;">Extension</span>
+      <h3 style="margin:0 0 .45rem; font-family:'Barlow Semi Condensed',sans-serif; font-size:1.3rem; font-weight:800; text-transform:uppercase;">{{ tut.title }}</h3>
+      {% if tut.excerpt %}
+      <p style="margin:0 0 1rem; font-size:.9rem; color:#475569;">{{ tut.excerpt|truncatewords:22 }}</p>
+      {% endif %}
+    </div>
+    <div>
+      <a href="{% url 'tutorials:tutorial_detail' tut.slug %}" class="pw-btn pw-btn-light">Read Extension &rarr;</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not workshop_tutorials and not extensions %}
+<div class="pw-card">
+  <h3 style="margin:0 0 .5rem; font-family:'Barlow Semi Condensed',sans-serif; font-size:1.35rem; font-weight:800; text-transform:uppercase;">Explore Python Weekend Resources</h3>
+  <p style="margin:0 0 1rem; color:#475569;">Jump straight into our open community tutorials and workshop preparation guides.</p>
+  <a href="/resources/" class="pw-btn">Open Resources Library &rarr;</a>
+</div>
+{% endif %}
+{% endblock %}

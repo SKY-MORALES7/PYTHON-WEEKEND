@@ -1,0 +1,155 @@
+{% extends "portal/_base_portal.html" %}
+{% block title %}{{ event.title|default:"Workshop Application" }} — Participant Portal{% endblock %}
+
+{% block portal_content %}
+<div style="margin-bottom:1.25rem;">
+  <a href="/portal/" class="pw-btn pw-btn-light" style="padding:.45rem .9rem; font-size:.68rem;">&larr; Back to Dashboard</a>
+</div>
+
+<div class="pw-page-head">
+  <div>
+    <div style="display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:.4rem;">
+      <span class="pw-tag pw-{{ app.status }}">{{ app.get_status_display }}</span>
+      {% if is_passed %}<span class="pw-tag pw-passed">Past Event</span>{% endif %}
+    </div>
+    <h1 class="pw-title">{{ event.title|default:"Python Weekend Workshop" }}</h1>
+    <p class="pw-subtitle">Submitted on {{ app.created_at|date:"F j, Y \a\t g:i A" }}</p>
+  </div>
+  {% if event %}
+  <a href="{% url 'content:event_detail' event.slug %}" class="pw-btn pw-btn-light">View Public Event Page &rarr;</a>
+  {% endif %}
+</div>
+
+{% if app.status == "approved" %}
+<!-- Digital Attendee Check-In Pass -->
+<div class="pw-pass">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; border-bottom:1.5px solid rgba(255,255,255,0.2); padding-bottom:1.1rem; margin-bottom:1.1rem;">
+    <div>
+      <span class="pw-tag pw-pending" style="border-color:#fff;">Confirmed Attendee Pass</span>
+      <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.8rem; font-weight:800; text-transform:uppercase; margin:.6rem 0 .2rem; color:#ffffff;">
+        {{ app.full_name }}
+      </h2>
+      <div style="font-family:'Martian Mono',monospace; font-size:.74rem; color:#cbd5e1;">
+        {{ app.email }} &bull; @{{ request.user.username }}
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-family:'Martian Mono',monospace; font-size:.62rem; text-transform:uppercase; color:#94a3b8; margin-bottom:.3rem;">Check-In Pass ID</div>
+      <div class="pw-pass-code">#{{ pass_code }}</div>
+    </div>
+  </div>
+
+  {% if event %}
+  <div class="pw-grid" style="margin-top:0;">
+    <div>
+      <div class="pw-label" style="color:#94a3b8;">Dates</div>
+      <strong style="color:#ffffff;">{{ event.start_date|date:"l, M d, Y" }}{% if event.end_date and event.end_date.date != event.start_date.date %} – {{ event.end_date|date:"M d, Y" }}{% endif %}</strong>
+    </div>
+    <div>
+      <div class="pw-label" style="color:#94a3b8;">Time</div>
+      <strong style="color:#ffffff;">{{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A" }}{% endif %}</strong>
+    </div>
+    <div>
+      <div class="pw-label" style="color:#94a3b8;">Venue</div>
+      <strong style="color:#ffffff;">{{ event.venue_name|default:event.location|default:"To be announced" }}</strong>
+    </div>
+    <div>
+      <div class="pw-label" style="color:#94a3b8;">City / Country</div>
+      <strong style="color:#ffffff;">{{ event.city|default:"TBA" }}{% if event.country %}, {{ event.country }}{% endif %}</strong>
+    </div>
+  </div>
+
+  {% if event.venue_name or event.location or event.latitude %}
+  <div style="margin-top:1.25rem; display:flex; gap:.75rem; flex-wrap:wrap;">
+    {% if event.latitude and event.longitude %}
+      <a href="https://www.google.com/maps/dir/?api=1&destination={{ event.latitude }},{{ event.longitude }}" target="_blank" rel="noopener" class="pw-btn">
+        Get Venue Directions &rarr;
+      </a>
+    {% else %}
+      <a href="https://www.google.com/maps/search/?api=1&query={{ event.venue_name|urlencode }}+{{ event.location|urlencode }}+{{ event.city|urlencode }}" target="_blank" rel="noopener" class="pw-btn">
+        Find Venue on Maps &rarr;
+      </a>
+    {% endif %}
+    <a href="/portal/resources/" class="pw-btn pw-btn-light">Open Prep Tutorials</a>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+
+<!-- Workshop Schedule (Approved Attendees) -->
+{% if schedule_days %}
+<div class="pw-card pw-card-accent-blue">
+  <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.5rem; font-weight:800; text-transform:uppercase; margin:0 0 1rem;">
+    Workshop Schedule
+  </h2>
+  <div class="pw-two-col">
+    {% for day in schedule_days %}
+    <div style="border:2px solid #16213e; padding:1rem 1.15rem; background:#f8fafc;">
+      <span class="pw-tag pw-blue-tag">{{ day.label }}</span>
+      <h3 style="margin:.6rem 0 .75rem; font-family:'Barlow Semi Condensed',sans-serif; font-size:1.25rem; font-weight:800; text-transform:uppercase;">
+        {{ day.title }}
+      </h3>
+      {% for line in day.lines %}
+      <div class="pw-schedule-item">
+        <span style="color:#306998; font-weight:800;">&rarr;</span>
+        <span>{{ line }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Workshop Prep Checklist -->
+<div class="pw-card pw-card-accent-yellow">
+  <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.4rem; font-weight:800; text-transform:uppercase; margin:0 0 .75rem;">
+    Before You Arrive — Quick Prep Checklist
+  </h2>
+  <ul style="margin:0; padding-left:1.2rem; line-height:1.8; font-size:.94rem; font-weight:500;">
+    <li>Bring a fully charged <strong>laptop and power charger</strong>.</li>
+    <li>Have your <strong>Check-In Pass ID (#{{ pass_code }})</strong> ready at registration.</li>
+    <li>Preview the <a href="/resources/python-ai-tutorial/" style="color:#306998; font-weight:700; text-decoration:underline;">Python &amp; AI Workshop Tutorial</a> before the event day.</li>
+    <li>Read the <a href="/code-of-conduct/" style="color:#306998; font-weight:700; text-decoration:underline;">Code of Conduct</a> so we keep Python Weekend welcoming for everyone.</li>
+  </ul>
+</div>
+{% elif app.status == "pending" %}
+<div class="pw-card pw-card-accent-yellow">
+  <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.4rem; font-weight:800; text-transform:uppercase; margin:0 0 .5rem;">
+    Application Under Review
+  </h2>
+  <p style="margin:0; color:#475569; line-height:1.6;">
+    Thank you for applying! Our local organizers are reviewing applications. Once your application is approved, your <strong>Confirmed Attendee Pass</strong> and full day-by-day workshop schedule will unlock right here.
+  </p>
+</div>
+{% else %}
+<div class="pw-card">
+  <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.4rem; font-weight:800; text-transform:uppercase; margin:0 0 .5rem;">
+    Application Update
+  </h2>
+  <p style="margin:0 0 1rem; color:#475569; line-height:1.6;">
+    Unfortunately we couldn't offer a seat for this session due to limited venue capacity. We'd still love for you to learn with our open tutorials and apply for our next workshop!
+  </p>
+  <a href="/portal/resources/" class="pw-btn">Explore Free Tutorials &rarr;</a>
+</div>
+{% endif %}
+
+<!-- Submitted Answers -->
+<div class="pw-card">
+  <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.4rem; font-weight:800; text-transform:uppercase; margin:0 0 .35rem;">
+    My Submitted Application Answers
+  </h2>
+  <p class="pw-subtitle" style="margin-bottom:1.1rem;">Read-only copy of the responses you submitted for this workshop.</p>
+
+  {% if answers %}
+    {% for ans in answers %}
+    <div class="pw-answer-box">
+      <div style="font-weight:800; font-size:.9rem; color:#16213e; margin-bottom:.3rem;">{{ ans.question.title }}</div>
+      <div style="color:#334155; font-size:.94rem; white-space:pre-wrap; line-height:1.55;">{{ ans.answer|default:"(No answer provided)" }}</div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p style="margin:0; color:#64748b; font-style:italic;">No individual form responses were recorded for this application.</p>
+  {% endif %}
+</div>
+{% endblock %}

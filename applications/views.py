@@ -100,7 +100,20 @@ class ApplicationFormView(View):
             # 2. Save answers linked to this EventApplication
             form.save_answers(applicant_email=applicant_email or "unknown@example.com", application=event_app)
 
-            # 3. Send confirmation email (using Form.confirmation_mail if specified)
+            # 2b. Provision or link Participant Portal account immediately on application
+            portal_user = None
+            portal_password = None
+            if applicant_email and "@" in applicant_email:
+                try:
+                    from .participants import provision_participant_account
+                    portal_user, portal_password, _created = provision_participant_account(event_app)
+                except Exception as prov_err:
+                    import logging
+                    logging.getLogger(__name__).error(
+                        f"Failed to provision participant account on apply for {applicant_email}: {prov_err}"
+                    )
+
+            # 3. Send confirmation email (using Form.confirmation_mail if specified + Portal Login details)
             if applicant_email and "@" in applicant_email:
                 try:
                     import threading
@@ -110,6 +123,7 @@ class ApplicationFormView(View):
 
                     site_name = getattr(settings, "SITE_NAME", "Python Weekend")
                     site_url = getattr(settings, "SITE_URL", "https://pythonweekend.org").rstrip("/")
+                    portal_url = request.build_absolute_uri("/portal/login/")
                     event_title = application_form.event.title if application_form.event else "Python Weekend"
                     from_email = settings.DEFAULT_FROM_EMAIL
 
@@ -121,10 +135,44 @@ class ApplicationFormView(View):
                             f"We will notify you by email once your application status has been updated."
                         )
 
+                    portal_text = ""
+                    portal_html = ""
+                    if portal_user:
+                        pwd_text = (
+                            portal_password
+                            if portal_password
+                            else "(use your existing account password)"
+                        )
+                        portal_text = (
+                            f"Your Participant Portal Login:\n"
+                            f"- Portal URL: {portal_url}\n"
+                            f"- Username: {portal_user.username}\n"
+                            f"- Password: {pwd_text}\n\n"
+                            f"Log in anytime to track your application status, view workshop details, "
+                            f"and update your password.\n\n"
+                        )
+                        pwd_html = (
+                            f'<code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(portal_password)}</code>'
+                            if portal_password
+                            else '<span style="color: #475569; font-style: italic;">Use your existing account password</span>'
+                        )
+                        portal_html = f"""
+              <div style="background-color: #fffbeb; border: 2px solid #16213e; border-left: 5px solid #FFB800; padding: 16px 20px; margin: 18px 0; font-size: 14px; color: #16213e; line-height: 1.6;">
+                <p style="margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; font-size: 12px; color: #64748b; letter-spacing: 0.5px;">Your Participant Portal Login</p>
+                <p style="margin: 0 0 6px 0;"><strong>Login URL:</strong> <a href="{portal_url}" style="color: #0284c7; font-weight: bold;">{portal_url}</a></p>
+                <p style="margin: 0 0 6px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(portal_user.username)}</code></p>
+                <p style="margin: 0 0 14px 0;"><strong>Password:</strong> {pwd_html}</p>
+                <a href="{portal_url}" style="display: inline-block; background-color: #FFD43B; color: #16213e; font-family: monospace; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; text-decoration: none; padding: 10px 16px; border: 2px solid #16213e; box-shadow: 3px 3px 0 #16213e;">
+                  Log In to Participant Portal &rarr;
+                </a>
+              </div>
+              <p style="margin: 0 0 16px 0; font-size: 14px; color: #334155;">You can log in with your username or email (or click <strong>Participant Portal Login</strong> right on the event page) to track your application status and change your password anytime.</p>"""
+
                     subject = f"Application Received: {event_title}"
                     text_body = (
                         f"Hi {applicant_name or 'there'},\n\n"
                         f"{custom_text}\n\n"
+                        f"{portal_text}"
                         f"Best regards,\nThe {site_name} Team\n"
                         f"{site_url}\n"
                     )
@@ -147,7 +195,7 @@ class ApplicationFormView(View):
           <tr>
             <td style="padding: 28px; font-size: 15px; line-height: 1.6; color: #16213e;">
               <p style="margin: 0 0 16px 0;">Hi <strong>{escape(applicant_name or 'there')}</strong>,</p>
-              <div style="white-space: pre-line; margin: 0 0 20px 0; color: #334155;">{escape(custom_text)}</div>
+              <div style="white-space: pre-line; margin: 0 0 20px 0; color: #334155;">{escape(custom_text)}</div>{portal_html}
               <p style="margin: 0;">Warm regards,<br><strong>The {site_name} Team</strong></p>
             </td>
           </tr>
@@ -182,7 +230,13 @@ class ApplicationFormView(View):
                     logging.getLogger(__name__).warning(f"Failed to queue attendee confirmation email: {mail_err}")
 
             from django.contrib import messages
-            messages.success(request, "Application submitted — we'll review and be in touch.")
+            if portal_user:
+                messages.success(
+                    request,
+                    "Application submitted! Check your email for your Participant Portal login details to track your status."
+                )
+            else:
+                messages.success(request, "Application submitted — we'll review and be in touch.")
             return redirect("applications:apply", form_id=form_id)
 
 

@@ -1,61 +1,123 @@
-{% extends "base.html" %}
-{% block title %}My Dashboard | Python Weekend{% endblock %}
-{% block content %}
-{% include "portal/_styles.html" %}
-<div class="pw-portal">
-  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
-    <div>
-      <span class="pw-tag pw-pending">Participant Portal</span>
-      <h1 class="pw-title" style="margin-top:.6rem;">Welcome, {{ request.user.first_name|default:request.user.username }}!</h1>
-      <p style="margin:0; color:#475569;">Signed in as <strong>{{ request.user.username }}</strong> ({{ request.user.email }})</p>
-    </div>
-    <div style="display:flex; gap:.6rem; align-items:center;">
-      <a href="{% url 'applications:portal_password' %}" class="pw-btn pw-btn-light">Change password</a>
-      <form method="post" action="{% url 'applications:portal_logout' %}" style="margin:0;">
-        {% csrf_token %}
-        <button type="submit" class="pw-btn pw-btn-light">Log out</button>
-      </form>
-    </div>
+{% extends "portal/_base_portal.html" %}
+{% block title %}My Dashboard — Participant Portal{% endblock %}
+
+{% block portal_content %}
+<div class="pw-page-head">
+  <div>
+    <span class="pw-tag pw-blue-tag">Attendee Workspace</span>
+    <h1 class="pw-title">Welcome back, {{ request.user.first_name|default:request.user.username }}!</h1>
+    <p class="pw-subtitle">Track your workshop applications, access event schedules, and prepare for Python Weekend.</p>
   </div>
+  <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+    <a href="/portal/resources/" class="pw-btn pw-btn-light">Prep Tutorials</a>
+    <a href="/events/" class="pw-btn">Browse Events &rarr;</a>
+  </div>
+</div>
 
-  {% if messages %}{% for m in messages %}<div class="pw-msg">{{ m }}</div>{% endfor %}{% endif %}
+{% if profile.must_change_password %}
+<div class="pw-card pw-card-accent-yellow" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+  <div>
+    <div class="pw-label" style="color:#92400e;">Security Reminder</div>
+    <p style="margin:.2rem 0 0; font-weight:700; font-size:.95rem;">
+      You are currently using a temporary generated password. Please set your own personal password to keep your account secure.
+    </p>
+  </div>
+  <a href="/portal/settings/" class="pw-btn pw-btn-navy">Update Password &rarr;</a>
+</div>
+{% endif %}
 
-  <h2 style="font-weight:800; text-transform:uppercase; font-size:1.1rem; margin-bottom:1rem;">My applications</h2>
+<!-- Overview Stat Tiles -->
+<div class="pw-stats-grid">
+  <div class="pw-stat-tile">
+    <div class="pw-stat-label">Total Applications</div>
+    <div class="pw-stat-val">{{ total_count }}</div>
+  </div>
+  <div class="pw-stat-tile" style="border-top:5px solid #16a34a;">
+    <div class="pw-stat-label">Approved</div>
+    <div class="pw-stat-val" style="color:#15803d;">{{ approved_count }}</div>
+  </div>
+  <div class="pw-stat-tile" style="border-top:5px solid #FFB800;">
+    <div class="pw-stat-label">Pending Review</div>
+    <div class="pw-stat-val" style="color:#a16207;">{{ pending_count }}</div>
+  </div>
+  <div class="pw-stat-tile" style="border-top:5px solid #4B8BBE;">
+    <div class="pw-stat-label">Upcoming Confirmed</div>
+    <div class="pw-stat-val" style="color:#306998;">{{ upcoming_count }}</div>
+  </div>
+</div>
 
-  {% for item in items %}
-  <div class="pw-card">
-    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
-      <h3 style="margin:0; font-size:1.3rem; font-weight:800;">{{ item.event.title|default:"Python Weekend Workshop" }}</h3>
-      <div>
-        {% if item.is_passed %}<span class="pw-tag pw-passed">Passed</span>{% endif %}
-        <span class="pw-tag pw-{{ item.app.status }}">{{ item.app.get_status_display }}</span>
+<h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-weight:800; text-transform:uppercase; font-size:1.45rem; margin:0 0 1rem; border-left:5px solid #306998; padding-left:.75rem;">
+  My Workshop Applications
+</h2>
+
+{% for item in items %}
+<div class="pw-card {% if item.app.status == 'approved' %}pw-card-accent-green{% elif item.app.status == 'pending' %}pw-card-accent-yellow{% else %}pw-card-accent-blue{% endif %}">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:.75rem;">
+    <div>
+      <h3 style="margin:0; font-family:'Barlow Semi Condensed',sans-serif; font-size:1.55rem; font-weight:800; text-transform:uppercase;">
+        {{ item.event.title|default:"Python Weekend Workshop" }}
+      </h3>
+      <div style="font-family:'Martian Mono',monospace; font-size:.7rem; color:#64748b; margin-top:.25rem;">
+        Application #{{ item.app.id }} &bull; Applied {{ item.app.created_at|date:"M d, Y" }}
       </div>
     </div>
-
-    {% if item.app.status == "approved" and item.event %}
-    <p style="margin:.75rem 0 0; font-weight:600;">🎉 You're in! Here is everything you need for the workshop.</p>
-    {% elif item.app.status == "pending" %}
-    <p style="margin:.75rem 0 0; color:#475569;">Your application is under review. We'll email you once a decision is made.</p>
-    {% elif item.app.status == "rejected" %}
-    <p style="margin:.75rem 0 0; color:#475569;">Unfortunately we couldn't offer you a seat this time. Please apply for future editions.</p>
-    {% endif %}
-
-    {% if item.event %}
-    <div class="pw-grid">
-      <div><div class="pw-label">Date</div>{{ item.event.start_date|date:"M d, Y" }}{% if item.event.end_date and item.event.end_date.date != item.event.start_date.date %} – {{ item.event.end_date|date:"M d, Y" }}{% endif %}</div>
-      <div><div class="pw-label">Time</div>{{ item.event.start_date|time:"h:i A" }}</div>
-      <div><div class="pw-label">Venue</div>{{ item.event.venue_name|default:item.event.location|default:"To be announced" }}</div>
-      <div><div class="pw-label">City / Country</div>{{ item.event.city }}{% if item.event.country %}, {{ item.event.country }}{% endif %}</div>
-      <div><div class="pw-label">Applied on</div>{{ item.app.created_at|date:"M d, Y" }}</div>
+    <div style="display:flex; gap:.45rem; flex-wrap:wrap;">
+      {% if item.is_passed %}<span class="pw-tag pw-passed">Past Event</span>{% endif %}
+      <span class="pw-tag pw-{{ item.app.status }}">{{ item.app.get_status_display }}</span>
     </div>
-    <p style="margin:1.1rem 0 0;"><a class="pw-btn" href="{% url 'content:event_detail' item.event.slug %}">View event page</a></p>
+  </div>
+
+  {% if item.app.status == "approved" %}
+    <p style="margin:.9rem 0 0; font-weight:700; color:#14532d;">
+      You're in! Your seat is confirmed. Open your Workshop Pass to see the full schedule, venue directions, and prep checklist.
+    </p>
+  {% elif item.app.status == "pending" %}
+    <p style="margin:.9rem 0 0; color:#475569; font-weight:500;">
+      Your application is currently under review by the local organizing team. This dashboard updates automatically once a decision is made.
+    </p>
+  {% elif item.app.status == "rejected" %}
+    <p style="margin:.9rem 0 0; color:#475569; font-weight:500;">
+      Due to venue capacity constraints, we couldn't offer a seat for this edition. You can still explore our free Python &amp; AI tutorials and apply for upcoming workshops!
+    </p>
+  {% endif %}
+
+  {% if item.event %}
+  <div class="pw-grid">
+    <div>
+      <div class="pw-label">Date</div>
+      <strong>{{ item.event.start_date|date:"M d, Y" }}{% if item.event.end_date and item.event.end_date.date != item.event.start_date.date %} – {{ item.event.end_date|date:"M d, Y" }}{% endif %}</strong>
+    </div>
+    <div>
+      <div class="pw-label">Start Time</div>
+      <strong>{{ item.event.start_date|time:"h:i A" }}</strong>
+    </div>
+    <div>
+      <div class="pw-label">Venue</div>
+      <strong>{{ item.event.venue_name|default:item.event.location|default:"To be announced" }}</strong>
+    </div>
+    <div>
+      <div class="pw-label">Location</div>
+      <strong>{{ item.event.city|default:"TBA" }}{% if item.event.country %}, {{ item.event.country }}{% endif %}</strong>
+    </div>
+  </div>
+  {% endif %}
+
+  <div style="margin-top:1.25rem; display:flex; flex-wrap:wrap; gap:.65rem;">
+    <a href="/portal/applications/{{ item.app.id }}/" class="pw-btn {% if item.app.status == 'approved' %}pw-btn-navy{% endif %}">
+      {% if item.app.status == "approved" %}Open Event Pass &amp; Schedule &rarr;{% else %}View Application Details &rarr;{% endif %}
+    </a>
+    {% if item.event %}
+    <a href="{% url 'content:event_detail' item.event.slug %}" class="pw-btn pw-btn-light">Public Event Page</a>
     {% endif %}
   </div>
-  {% empty %}
-  <div class="pw-card">
-    <p style="margin:0 0 1rem;">We couldn't find any applications linked to your email address.</p>
-    <a class="pw-btn" href="/events/">Browse events</a>
-  </div>
-  {% endfor %}
 </div>
+{% empty %}
+<div class="pw-card" style="text-align:center; padding:2.5rem 1.5rem;">
+  <h3 style="margin:0 0 .5rem; font-family:'Barlow Semi Condensed',sans-serif; font-size:1.5rem; font-weight:800; text-transform:uppercase;">No Workshop Applications Yet</h3>
+  <p style="margin:0 auto 1.25rem; max-width:460px; color:#475569;">
+    We couldn't find any applications linked to your account yet. Browse upcoming Python Weekend events near you and apply to attend!
+  </p>
+  <a href="/events/" class="pw-btn">Browse Upcoming Events &rarr;</a>
+</div>
+{% endfor %}
 {% endblock %}

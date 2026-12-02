@@ -1,8 +1,10 @@
 from django.contrib import admin
+from django.contrib.auth.views import LogoutView
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.views.generic import RedirectView
+from applications import portal_views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -26,8 +28,20 @@ urlpatterns = [
     path("apply/organize/", RedirectView.as_view(url="/applications/organize/", permanent=False)),
     path("organise/", RedirectView.as_view(url="/applications/organize/", permanent=False)),
     path("organize/", RedirectView.as_view(url="/applications/organize/", permanent=False)),
-    path("portal/", RedirectView.as_view(url="/applications/portal/", permanent=False)),
-    path("portal/login/", RedirectView.as_view(url="/applications/portal/login/", permanent=False, query_string=True)),
+    # Participant Portal (clean root-level URLs, completely separate from /admin/)
+    path("portal/", portal_views.dashboard, name="portal_root"),
+    path("portal/login/", portal_views.PortalLoginView.as_view(), name="portal_login_root"),
+    path("portal/logout/", LogoutView.as_view(next_page="/portal/login/"), name="portal_logout_root"),
+    path("portal/applications/<int:pk>/", portal_views.application_detail, name="portal_application_detail_root"),
+    path("portal/resources/", portal_views.resources, name="portal_resources_root"),
+    path("portal/settings/", portal_views.settings_view, name="portal_settings_root"),
+    path("portal/password/", portal_views.change_password, name="portal_password_root"),
+    path("portal/password-reset/", portal_views.password_reset_request, name="portal_password_reset_root"),
+    path(
+        "portal/password-reset/<uidb64>/<token>/",
+        portal_views.password_reset_confirm,
+        name="portal_password_reset_confirm_root",
+    ),
 
 
     # Community

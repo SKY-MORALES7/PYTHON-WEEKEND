@@ -1,26 +1,81 @@
-{% extends "base.html" %}
-{% block title %}Participant Login | Python Weekend{% endblock %}
-{% block content %}
-{% include "portal/_styles.html" %}
-<div class="pw-portal" style="max-width:480px;">
-  <div class="pw-card">
-    <span class="pw-tag pw-pending">Participant Portal</span>
-    <h1 class="pw-title" style="margin-top:.6rem;">Log in</h1>
-    <p style="margin:0 0 1.25rem;">Use the username and password we emailed you when your application was approved.</p>
-    <form method="post" novalidate>
-      {% csrf_token %}
-      {% if form.non_field_errors %}<div class="pw-error" style="margin-bottom:1rem;">Incorrect username or password. Please try again.</div>{% endif %}
-      <div class="pw-field">
-        <label for="id_username">Username</label>
-        <input type="text" name="username" id="id_username" autocomplete="username" autofocus required>
-      </div>
-      <div class="pw-field">
-        <label for="id_password">Password</label>
-        <input type="password" name="password" id="id_password" autocomplete="current-password" required>
-      </div>
-      <input type="hidden" name="next" value="{{ next }}">
-      <button type="submit" class="pw-btn">Log in</button>
-    </form>
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%234B8BBE'/><text x='50' y='55' font-family='sans-serif' font-size='40' font-weight='bold' fill='white' text-anchor='middle' dominant-baseline='middle'>PW</text></svg>">
+  <title>Participant Login — Python Weekend</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700;800&family=Inter:wght@400;500;600;700;800&family=Martian+Mono:wght@400..800&display=swap" rel="stylesheet" />
+  {% include "portal/_styles.html" %}
+</head>
+<body class="pw-portal-body" style="display:flex; flex-direction:column; min-height:100vh;">
+
+  <div style="background:#16213e; border-bottom:3px solid #16213e; padding:1rem 1.5rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+    <a href="/" style="display:flex; align-items:center; gap:.65rem; text-decoration:none; color:#ffffff;">
+      <span class="pw-brand-badge">PW</span>
+      <span>
+        <span class="pw-brand-title">Python Weekend</span>
+        <span class="pw-brand-sub">Participant Portal</span>
+      </span>
+    </a>
+    <a href="/events/" class="pw-btn pw-btn-light" style="padding:.45rem .9rem; font-size:.68rem;">&larr; Back to Events</a>
   </div>
-</div>
-{% endblock %}
+
+  <main style="flex:1; display:flex; align-items:center; justify-content:center; padding:2.5rem 1rem;">
+    <div style="width:100%; max-width:460px;">
+
+      {% if messages %}
+        {% for m in messages %}
+          <div class="pw-alert {% if 'error' in m.tags %}pw-alert-error{% elif 'warning' in m.tags %}pw-alert-warning{% else %}pw-alert-success{% endif %}">
+            {{ m }}
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      <div class="pw-card" style="padding:2rem;">
+        <span class="pw-tag pw-pending">Participant Portal</span>
+        <h1 class="pw-title" style="margin-top:.75rem;">Sign In</h1>
+        <p class="pw-subtitle" style="margin-bottom:1.5rem;">
+          Log in with the <strong>username or email</strong> and password sent to you when you applied or were approved for a workshop.
+        </p>
+
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="pw-alert pw-alert-error" style="margin-bottom:1rem;">
+              {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+            </div>
+          {% endif %}
+
+          <div class="pw-field">
+            <label for="{{ form.username.id_for_label }}">Username or Email</label>
+            {{ form.username }}
+            {% for err in form.username.errors %}<div class="pw-error">{{ err }}</div>{% endfor %}
+          </div>
+
+          <div class="pw-field">
+            <label for="{{ form.password.id_for_label }}">Password</label>
+            {{ form.password }}
+            {% for err in form.password.errors %}<div class="pw-error">{{ err }}</div>{% endfor %}
+          </div>
+
+          <input type="hidden" name="next" value="{{ next }}">
+
+          <button type="submit" class="pw-btn" style="width:100%; padding:.85rem 1.25rem; font-size:.82rem;">
+            Log In to My Dashboard &rarr;
+          </button>
+        </form>
+
+        <div style="margin-top:1.35rem; padding-top:1.1rem; border-top:1.5px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.6rem; font-size:.84rem;">
+          <a href="/portal/password-reset/" style="color:#306998; font-weight:700; text-decoration:underline;">Forgot password?</a>
+          <a href="/events/" style="color:#64748b; font-weight:600; text-decoration:none;">Need to apply for an event?</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+</body>
+</html>

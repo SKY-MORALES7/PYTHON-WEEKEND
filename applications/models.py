@@ -35,6 +35,14 @@ class EventApplication(models.Model):
         blank=True,
         related_name="event_applications"
     )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="event_applications",
+        help_text="Linked participant portal user account"
+    )
     full_name = models.CharField(max_length=150)
     email = models.EmailField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
@@ -122,13 +130,16 @@ class EventApplication(models.Model):
                     '<span style="color: #475569; font-style: italic;">Use your existing account password</span>'
                 )
                 portal_html = f"""
-              <div style="background-color: #fffbeb; border-left: 4px solid #FFB800; padding: 14px 18px; margin: 18px 0; font-size: 14px; color: #16213e; line-height: 1.6;">
+              <div style="background-color: #fffbeb; border: 2px solid #16213e; border-left: 5px solid #FFB800; padding: 16px 20px; margin: 18px 0; font-size: 14px; color: #16213e; line-height: 1.6;">
                 <p style="margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; font-size: 12px; color: #64748b; letter-spacing: 0.5px;">Your Participant Portal</p>
-                <p style="margin: 0 0 6px 0;"><strong>Login URL:</strong> <a href="{portal_url}" style="color: #0284c7;">{portal_url}</a></p>
+                <p style="margin: 0 0 6px 0;"><strong>Login URL:</strong> <a href="{portal_url}" style="color: #0284c7; font-weight: bold;">{portal_url}</a></p>
                 <p style="margin: 0 0 6px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(p_user.username)}</code></p>
-                <p style="margin: 0;"><strong>Password:</strong> {pwd_html}</p>
+                <p style="margin: 0 0 14px 0;"><strong>Password:</strong> {pwd_html}</p>
+                <a href="{portal_url}" style="display: inline-block; background-color: #FFD43B; color: #16213e; font-family: monospace; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; text-decoration: none; padding: 10px 16px; border: 2px solid #16213e; box-shadow: 3px 3px 0 #16213e;">
+                  Log In to Participant Portal &rarr;
+                </a>
               </div>
-              <p style="margin: 0 0 16px 0;">Log in to view your event details and application status. You can change your password after logging in.</p>"""
+              <p style="margin: 0 0 16px 0;">Log in with your username or email to view your event pass, schedule, and workshop details (you can also click <strong>Participant Portal Login</strong> right on the event page). You can change your password anytime after logging in.</p>"""
 
         if status == "approved":
             subject = f"Your application for {event_name} has been approved! 🎉"
@@ -784,5 +795,38 @@ class OrganizerApplication(models.Model):
                     logger.error(f"Failed to send rejection email to {email}: {e}")
 
         threading.Thread(target=_send_rejection_emails, daemon=True).start()
+
+
+# ─────────────────────────────────────────────
+#  PARTICIPANT PROFILE (Participant Portal)
+# ─────────────────────────────────────────────
+
+class ParticipantProfile(models.Model):
+    """Stores portal-specific metadata for non-staff event participants."""
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="participant_profile",
+    )
+    must_change_password = models.BooleanField(
+        default=True,
+        help_text="Prompts the participant to replace their temporary generated password after first login.",
+    )
+    bio = models.CharField(
+        max_length=300,
+        blank=True,
+        help_text="Optional short introduction shown on the participant's profile.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Participant profile"
+        verbose_name_plural = "Participant profiles"
+
+    def __str__(self):
+        return f"ParticipantProfile({self.user.username})"
+
 
 

@@ -8,11 +8,20 @@ app_name = "applications"
 urlpatterns = [
     path("apply/<int:form_id>/", ApplicationFormView.as_view(), name="apply"),
 
-    # Participant portal (also mounted at /portal/ in the project urls)
+    # Participant portal (also mounted directly at /portal/ in project urls)
     path("portal/", portal_views.dashboard, name="portal_dashboard"),
     path("portal/login/", portal_views.PortalLoginView.as_view(), name="portal_login"),
     path("portal/logout/", LogoutView.as_view(next_page="/portal/login/"), name="portal_logout"),
+    path("portal/applications/<int:pk>/", portal_views.application_detail, name="portal_application_detail"),
+    path("portal/resources/", portal_views.resources, name="portal_resources"),
+    path("portal/settings/", portal_views.settings_view, name="portal_settings"),
     path("portal/password/", portal_views.change_password, name="portal_password"),
+    path("portal/password-reset/", portal_views.password_reset_request, name="portal_password_reset"),
+    path(
+        "portal/password-reset/<uidb64>/<token>/",
+        portal_views.password_reset_confirm,
+        name="portal_password_reset_confirm",
+    ),
 
     # Organizer application wizard
     path("organize/", OrganizeWizardView.as_view(), name="organize_start"),
