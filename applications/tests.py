@@ -88,9 +88,16 @@ class ParticipantPortalTests(TestCase):
         self.assertIn("/portal/login/", approval_body)
 
         password = [l for l in approval_body.splitlines() if l.startswith("- Password:")][0].split(": ", 1)[1]
-        # Participant can log in using EMAIL or username
-        login_resp = self.client.post("/portal/login/", {
+        # Email login should NOT work; username-only login succeeds
+        email_login = self.client.post("/portal/login/", {
             "username": "grace@example.com",
+            "password": password,
+        })
+        self.assertEqual(email_login.status_code, 200)
+        self.assertContains(email_login, "Incorrect username or password")
+
+        login_resp = self.client.post("/portal/login/", {
+            "username": user.username,
             "password": password,
         })
         self.assertEqual(login_resp.status_code, 302)

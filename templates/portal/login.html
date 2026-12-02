@@ -39,7 +39,7 @@
         <span class="pw-tag pw-pending">Participant Portal</span>
         <h1 class="pw-title" style="margin-top:.75rem;">Sign In</h1>
         <p class="pw-subtitle" style="margin-bottom:1.5rem;">
-          Log in with the <strong>username or email</strong> and password emailed to you when your workshop application was approved.
+          Log in with the <strong>username</strong> and password emailed to you when your workshop application was approved.
         </p>
 
         <form method="post" novalidate>
@@ -51,7 +51,7 @@
           {% endif %}
 
           <div class="pw-field">
-            <label for="{{ form.username.id_for_label }}">Username or Email</label>
+            <label for="{{ form.username.id_for_label }}">Username</label>
             {{ form.username }}
             {% for err in form.username.errors %}<div class="pw-error">{{ err }}</div>{% endfor %}
           </div>

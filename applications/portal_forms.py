@@ -6,15 +6,15 @@ User = get_user_model()
 
 
 class PortalAuthenticationForm(AuthenticationForm):
-    """Allows participants to log in using either their Username or Email address."""
+    """Allows approved participants to log in using their Username and Password."""
 
     username = forms.CharField(
-        label="Username or Email",
-        max_length=254,
+        label="Username",
+        max_length=150,
         widget=forms.TextInput(attrs={
             "autofocus": True,
             "autocomplete": "username",
-            "placeholder": "e.g. Ada4821 or ada@example.com",
+            "placeholder": "e.g. Ada4821",
         }),
     )
     password = forms.CharField(
@@ -27,7 +27,7 @@ class PortalAuthenticationForm(AuthenticationForm):
     )
 
     error_messages = {
-        "invalid_login": "Incorrect username/email or password. Please try again.",
+        "invalid_login": "Incorrect username or password. Please try again.",
         "inactive": "This account is currently inactive. Please contact the Python Weekend team.",
         "not_approved": "Access to the Participant Portal is only available to approved workshop participants.",
     }
@@ -43,19 +43,13 @@ class PortalAuthenticationForm(AuthenticationForm):
             )
 
     def clean(self):
-        identifier = (self.cleaned_data.get("username") or "").strip()
+        username = (self.cleaned_data.get("username") or "").strip()
         password = self.cleaned_data.get("password")
 
-        if identifier and password:
-            lookup_username = identifier
-            if "@" in identifier:
-                matched_user = User.objects.filter(email__iexact=identifier).first()
-                if matched_user:
-                    lookup_username = matched_user.username
-
+        if username and password:
             self.user_cache = authenticate(
                 self.request,
-                username=lookup_username,
+                username=username,
                 password=password,
             )
             if self.user_cache is None:

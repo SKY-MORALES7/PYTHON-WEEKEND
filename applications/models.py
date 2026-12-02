@@ -133,7 +133,7 @@ class EventApplication(models.Model):
                   Log In to Participant Portal &rarr;
                 </a>
               </div>
-              <p style="margin: 0 0 16px 0;">Log in with your username or email to view your event pass, schedule, and workshop details (you can also click <strong>Participant Portal Login</strong> right on the event page). You can change your password anytime after logging in.</p>"""
+              <p style="margin: 0 0 16px 0;">Log in with your username and password to view your event pass, schedule, and workshop details (you can also click <strong>Participant Portal</strong> on the Events page). You can change your password anytime after logging in.</p>"""
 
         if status == "approved":
             subject = f"Your application for {event_name} has been approved! 🎉"
