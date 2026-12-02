@@ -29,7 +29,18 @@ class PortalAuthenticationForm(AuthenticationForm):
     error_messages = {
         "invalid_login": "Incorrect username/email or password. Please try again.",
         "inactive": "This account is currently inactive. Please contact the Python Weekend team.",
+        "not_approved": "Access to the Participant Portal is only available to approved workshop participants.",
     }
+
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        from .participants import is_approved_participant
+
+        if not is_approved_participant(user):
+            raise forms.ValidationError(
+                self.error_messages["not_approved"],
+                code="not_approved",
+            )
 
     def clean(self):
         identifier = (self.cleaned_data.get("username") or "").strip()

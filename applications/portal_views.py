@@ -1,6 +1,8 @@
+from functools import wraps
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
-from django.contrib.auth.decorators import login_required
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.views import LoginView
 from django.http import Http404
@@ -15,6 +17,7 @@ from tutorials.models import Tutorial
 from .models import Answer
 from .participants import (
     get_participant_applications,
+    is_approved_participant,
     send_participant_password_reset_email,
 )
 from .portal_forms import (
@@ -28,10 +31,32 @@ from .portal_forms import (
 User = get_user_model()
 
 
+def approved_participant_required(view_func):
+    """Allow access ONLY to authenticated users with an approved EventApplication."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            next_qs = urlencode({"next": request.get_full_path()})
+            return redirect(f"/portal/login/?{next_qs}")
+        if not is_approved_participant(request.user):
+            messages.error(
+                request,
+                "Only approved workshop participants can access the Participant Portal.",
+            )
+            return redirect("/portal/login/")
+        return view_func(request, *args, **kwargs)
+    return _wrapped
+
+
 class PortalLoginView(LoginView):
     template_name = "portal/login.html"
     authentication_form = PortalAuthenticationForm
-    redirect_authenticated_user = True
+    redirect_authenticated_user = False
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and is_approved_participant(request.user):
+            return redirect(self.get_success_url())
+        return super().dispatch(request, *args, **kwargs)
 
     def post(self, request, *args, **kwargs):
         is_allowed, _ = check_rate_limit(
@@ -52,7 +77,7 @@ class PortalLoginView(LoginView):
         return self.get_redirect_url() or "/portal/"
 
 
-@login_required(login_url="/portal/login/")
+@approved_participant_required
 def dashboard(request):
     applications = get_participant_applications(request.user)
     now = timezone.now()
@@ -91,7 +116,7 @@ def dashboard(request):
     })
 
 
-@login_required(login_url="/portal/login/")
+@approved_participant_required
 def application_detail(request, pk):
     app = get_participant_applications(request.user).filter(pk=pk).first()
     if app is None:
@@ -147,7 +172,7 @@ def application_detail(request, pk):
     })
 
 
-@login_required(login_url="/portal/login/")
+@approved_participant_required
 def resources(request):
     try:
         workshop_tutorials = Tutorial.objects.filter(
@@ -169,7 +194,7 @@ def resources(request):
     })
 
 
-@login_required(login_url="/portal/login/")
+@approved_participant_required
 def settings_view(request):
     profile_form = PortalProfileForm(initial={
         "first_name": request.user.first_name,
@@ -202,7 +227,7 @@ def settings_view(request):
     })
 
 
-@login_required(login_url="/portal/login/")
+@approved_participant_required
 def change_password(request):
     form = PortalPasswordChangeForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -217,7 +242,7 @@ def change_password(request):
 
 
 def password_reset_request(request):
-    if request.user.is_authenticated:
+    if request.user.is_authenticated and is_approved_participant(request.user):
         return redirect("/portal/settings/")
 
     form = PortalPasswordResetRequestForm(request.POST or None)
@@ -241,7 +266,7 @@ def password_reset_request(request):
             else:
                 user = User.objects.filter(username__iexact=identifier, is_active=True).first()
 
-            if user and user.email:
+            if user and user.email and is_approved_participant(user):
                 send_participant_password_reset_email(user, request=request)
             sent = True
 

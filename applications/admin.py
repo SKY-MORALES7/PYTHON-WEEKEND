@@ -90,11 +90,17 @@ class EventApplicationAdmin(admin.ModelAdmin):
 
     actions = ["approve_applications", "reject_applications"]
 
+    def save_model(self, request, obj, form, change):
+        obj._portal_login_url = request.build_absolute_uri("/portal/login/")
+        super().save_model(request, obj, form, change)
+
     @admin.action(description="Approve selected attendee applications (pending only)")
     def approve_applications(self, request, queryset):
         pending_qs = queryset.filter(status="pending")
+        portal_login_url = request.build_absolute_uri("/portal/login/")
         count = 0
         for app in pending_qs:
+            app._portal_login_url = portal_login_url
             app.status = "approved"
             app.save()
             count += 1
@@ -563,4 +569,4 @@ class OrganizerApplicationAdmin(admin.ModelAdmin):
         return qs.none()
 
 
-
+

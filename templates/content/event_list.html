@@ -6,6 +6,33 @@
 
 {% block content %}
 
+<style>
+  .pw-events-portal-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 1rem !important;
+    background-color: #16213e !important;
+    color: #FFD43B !important;
+    border: 2.5px solid #16213e !important;
+    box-shadow: 5px 5px 0px #FFD43B !important;
+    padding: 1.05rem 1.75rem !important;
+    text-decoration: none !important;
+    transition: all 0.15s ease-in-out !important;
+    cursor: pointer !important;
+    box-sizing: border-box !important;
+  }
+  .pw-events-portal-btn:hover {
+    background-color: #FFD43B !important;
+    color: #16213e !important;
+    box-shadow: 3px 3px 0px #16213e !important;
+    transform: translate(2px, 2px) !important;
+  }
+  .pw-events-portal-btn span {
+    color: inherit !important;
+  }
+</style>
+
 <!-- ═══════════════════════════════════════════════════════
      SECTION 1 — HERO / FEATURE (MLH Style with 3D PW Isometric Artwork)
      ═══════════════════════════════════════════════════════ -->
@@ -43,6 +70,11 @@
               <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
               <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
             </svg>
+          </a>
+
+          <a href="/portal/login/" class="pw-events-portal-btn group">
+            <span class="font-display font-bold text-lg uppercase tracking-wider">Participant Portal</span>
+            <span class="font-mono text-base font-extrabold">&rarr;</span>
           </a>
         </div>
       </div>

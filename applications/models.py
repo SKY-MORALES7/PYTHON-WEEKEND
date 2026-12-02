@@ -54,8 +54,10 @@ class EventApplication(models.Model):
         """Dispatches approved or rejected email notifications safely via background thread."""
         import threading
         from django.utils.html import escape
+        from core.security import is_email_sending_enabled
         from core.utils import send_resend_email
 
+        logger = logging.getLogger(__name__)
         status = self.status
         if status not in ("approved", "rejected") or not self.email:
             return
@@ -100,11 +102,11 @@ class EventApplication(models.Model):
         portal_html = ""
         if status == "approved":
             from applications.participants import provision_participant_account
-            portal_url = f"{site_url}/portal/login/"
+            portal_url = getattr(self, "_portal_login_url", None) or f"{site_url}/portal/login/"
             try:
                 p_user, p_password, _created = provision_participant_account(self)
             except Exception as e:
-                logging.getLogger(__name__).error(f"Failed to provision participant account for {applicant_email}: {e}")
+                logger.error(f"Failed to provision participant account for {applicant_email}: {e}")
                 p_user, p_password = None, None
             if p_user:
                 pwd_text = p_password if p_password else "(use your existing account password)"
@@ -219,17 +221,22 @@ class EventApplication(models.Model):
 </body>
 </html>"""
 
+        if not is_email_sending_enabled():
+            logger.info(f"Outbound emails disabled via EMAIL_ENABLED=False. Skipping EventApplication {status} email to {applicant_email}.")
+            return
+
         def _send():
             try:
                 send_resend_email(
                     subject=subject,
-                    message =text_body,
+                    message=text_body,
                     from_email=from_email,
                     recipient_list=[applicant_email],
                     html_message=html_body,
                 )
+                logger.info(f"EventApplication {status} email sent to {applicant_email}")
             except Exception as e:
-                logging.getLogger(__name__).error(f"Failed to send EventApplication {status} email to {applicant_email}: {e}")
+                logger.error(f"Failed to send EventApplication {status} email to {applicant_email}: {e}")
 
         threading.Thread(target=_send, daemon=True).start()
 

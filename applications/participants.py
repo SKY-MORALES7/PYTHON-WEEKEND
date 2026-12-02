@@ -74,15 +74,31 @@ def provision_participant_account(application):
     return user, password, True
 
 
+def is_approved_participant(user):
+    """Return True only if this user has at least one approved EventApplication."""
+    from .models import EventApplication
+
+    if not user or not user.is_authenticated or not user.is_active or not user.email:
+        return False
+
+    return EventApplication.objects.filter(
+        email__iexact=user.email,
+        status="approved",
+    ).exists()
+
+
 def get_participant_applications(user):
-    """Return all EventApplications strictly belonging to this user's email."""
+    """Return approved EventApplications strictly belonging to this user's email."""
     from .models import EventApplication
 
     if not user or not user.is_authenticated or not user.email:
         return EventApplication.objects.none()
 
     return (
-        EventApplication.objects.filter(email__iexact=user.email)
+        EventApplication.objects.filter(
+            email__iexact=user.email,
+            status="approved",
+        )
         .select_related("event", "form")
         .prefetch_related("answers__question")
         .order_by("-created_at", "-id")
