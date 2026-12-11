@@ -113,10 +113,13 @@ class ParticipantPortalTests(TestCase):
         self.assertEqual(dash.status_code, 200)
         self.assertContains(dash, "Python Weekend - Lagos")
         self.assertContains(dash, "Approved")
+        self.assertNotContains(dash, f"Application #{created_app.pk}")
 
         detail = self.client.get(f"/portal/applications/{created_app.pk}/")
         self.assertEqual(detail.status_code, 200)
         self.assertContains(detail, "Confirmed Attendee Pass")
+        self.assertNotContains(detail, "Check-In Pass ID")
+        self.assertContains(detail, "Check in at the registration desk with your")
         self.assertContains(detail, "Python Setup")
         self.assertContains(detail, "Build my first Python app")
 
@@ -175,18 +178,61 @@ class ParticipantPortalTests(TestCase):
         resp = self.client.get(f"/portal/applications/{app_b.pk}/")
         self.assertEqual(resp.status_code, 404)
 
-    def test_settings_password_change_and_profile_update(self):
-        user = User.objects.create_user("charlie", "charlie@example.com", "TempPass123!")
+    def test_settings_password_change_and_username_update(self):
+        User.objects.create_user("takenuser", "taken@example.com", "OtherPass123!")
+        user = User.objects.create_user(
+            "charlie", "charlie@example.com", "TempPass123!",
+            first_name="Charles", last_name="Babbage",
+        )
+        EventApplication.objects.create(
+            event=self.event, full_name="Charles Babbage", email="charlie@example.com", status="approved"
+        )
         self.client.login(username="charlie", password="TempPass123!")
 
+        # Updating username succeeds; first_name/last_name remain read-only
         resp_prof = self.client.post("/portal/settings/", {
             "action": "update_profile",
-            "first_name": "Charles",
-            "last_name": "Babbage",
+            "username": "charlie_dev",
+            "first_name": "Hacked",
+            "last_name": "Name",
         })
         self.assertEqual(resp_prof.status_code, 302)
         user.refresh_from_db()
+        self.assertEqual(user.username, "charlie_dev")
         self.assertEqual(user.first_name, "Charles")
+        self.assertEqual(user.last_name, "Babbage")
+
+        # Duplicate username (case-insensitive) is rejected
+        resp_dup = self.client.post("/portal/settings/", {
+            "action": "update_profile",
+            "username": "TakenUser",
+        })
+        self.assertEqual(resp_dup.status_code, 200)
+        self.assertContains(resp_dup, "already taken")
+        user.refresh_from_db()
+        self.assertEqual(user.username, "charlie_dev")
+
+        # Invalid username with spaces is rejected
+        resp_bad = self.client.post("/portal/settings/", {
+            "action": "update_profile",
+            "username": "bad name!",
+        })
+        self.assertEqual(resp_bad.status_code, 200)
+        self.assertContains(resp_bad, "Username may only contain")
+
+        # Future approval email uses the updated username
+        second_event = Event.objects.create(
+            title="Python Weekend - Abuja",
+            slug="pw-abuja",
+            published=True,
+            start_date=timezone.now() + timezone.timedelta(days=20),
+            end_date=timezone.now() + timezone.timedelta(days=22),
+        )
+        second_app = EventApplication.objects.create(
+            event=second_event, full_name="Charles Babbage", email="charlie@example.com"
+        )
+        self._approve(second_app)
+        self.assertIn("charlie_dev", mail.outbox[-1].body)
 
         resp_pw = self.client.post("/portal/settings/", {
             "action": "change_password",

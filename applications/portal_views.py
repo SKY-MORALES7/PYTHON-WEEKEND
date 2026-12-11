@@ -98,7 +98,6 @@ def dashboard(request):
             "app": app,
             "event": ev,
             "is_passed": is_passed,
-            "pass_code": f"PW-{ev.id if ev else 0}-{app.id:04d}",
         })
 
     approved_count = sum(1 for i in items if i["app"].status == "approved")
@@ -168,7 +167,6 @@ def application_detail(request, pk):
         "is_passed": is_passed,
         "answers": answers,
         "schedule_days": schedule_days,
-        "pass_code": f"PW-{ev.id if ev else 0}-{app.id:04d}",
     })
 
 
@@ -196,21 +194,24 @@ def resources(request):
 
 @approved_participant_required
 def settings_view(request):
-    profile_form = PortalProfileForm(initial={
-        "first_name": request.user.first_name,
-        "last_name": request.user.last_name,
-    })
+    profile_form = PortalProfileForm(
+        request.user,
+        initial={"username": request.user.username},
+    )
     password_form = PortalPasswordChangeForm(request.user)
 
     if request.method == "POST":
         action = request.POST.get("action", "")
         if action == "update_profile":
-            profile_form = PortalProfileForm(request.POST)
+            profile_form = PortalProfileForm(request.user, request.POST)
             if profile_form.is_valid():
-                request.user.first_name = profile_form.cleaned_data["first_name"].strip()
-                request.user.last_name = profile_form.cleaned_data["last_name"].strip()
-                request.user.save(update_fields=["first_name", "last_name"])
-                messages.success(request, "Your profile details have been updated.")
+                new_username = profile_form.cleaned_data["username"]
+                if new_username != request.user.username:
+                    request.user.username = new_username
+                    request.user.save(update_fields=["username"])
+                    messages.success(request, "Your username has been updated.")
+                else:
+                    messages.info(request, "Your username is unchanged.")
                 return redirect("/portal/settings/")
         elif action == "change_password":
             password_form = PortalPasswordChangeForm(request.user, request.POST)

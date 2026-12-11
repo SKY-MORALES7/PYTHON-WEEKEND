@@ -1,8 +1,11 @@
+import re
+
 from django import forms
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
 
 User = get_user_model()
+USERNAME_REGEX = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 class PortalAuthenticationForm(AuthenticationForm):
@@ -60,20 +63,35 @@ class PortalAuthenticationForm(AuthenticationForm):
 
 
 class PortalProfileForm(forms.Form):
-    """Lets participants update their display name."""
+    """Lets participants update their portal login username (name & email remain read-only)."""
 
-    first_name = forms.CharField(
-        label="First Name",
+    username = forms.CharField(
+        label="Username",
+        min_length=3,
         max_length=150,
         required=True,
-        widget=forms.TextInput(attrs={"placeholder": "Your first name"}),
+        widget=forms.TextInput(attrs={
+            "autocomplete": "username",
+            "placeholder": "Choose a username",
+        }),
+        help_text="Letters, numbers, dots (.), hyphens (-), and underscores (_) only. Used to sign in to the Participant Portal.",
     )
-    last_name = forms.CharField(
-        label="Last Name",
-        max_length=150,
-        required=False,
-        widget=forms.TextInput(attrs={"placeholder": "Your last name"}),
-    )
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_username(self):
+        username = (self.cleaned_data.get("username") or "").strip()
+        if not USERNAME_REGEX.match(username):
+            raise forms.ValidationError(
+                "Username may only contain letters, numbers, dots (.), hyphens (-), and underscores (_)."
+            )
+        if User.objects.filter(username__iexact=username).exclude(pk=self.user.pk).exists():
+            raise forms.ValidationError(
+                "This username is already taken. Please choose another one."
+            )
+        return username
 
 
 class PortalPasswordChangeForm(PasswordChangeForm):
