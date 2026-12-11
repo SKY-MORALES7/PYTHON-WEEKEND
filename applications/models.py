@@ -566,8 +566,7 @@ class OrganizerApplication(models.Model):
             else:
                 is_existing = True
                 user.is_staff = True
-                user.is_superuser = False
-                # Do NOT overwrite password for returning organizers who already have an account!
+                # Preserve existing superuser status & password for returning users/admins
                 if first_name and not user.first_name:
                     user.first_name = first_name
                 if last_name and not user.last_name:
