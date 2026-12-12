@@ -5,8 +5,9 @@ from django.utils.html import format_html
 from .models import (
     BlogPost, BlogSection, Event,
     WebsiteContent, WebsiteMenus,
-    EventCoach, EventSponsor,
+    EventCoach, EventSponsor, EventPhoto,
     PageContent, WebsiteMenuItem, FooterConfig,
+    validate_event_photo,
 )
 
 
@@ -103,6 +104,26 @@ class BlogPostAdmin(admin.ModelAdmin):
 #  EVENT INLINES
 # ─────────────────────────────────────────────
 
+class EventPhotoInline(admin.TabularInline):
+    model = EventPhoto
+    extra = 0
+    readonly_fields = ("thumbnail_preview",)
+    fields = ("thumbnail_preview", "image", "order")
+    ordering = ("order", "id")
+    verbose_name = "Event Photo"
+    verbose_name_plural = "Event Photos"
+
+    @admin.display(description="Preview")
+    def thumbnail_preview(self, obj):
+        if obj and obj.pk and obj.image:
+            return format_html(
+                '<img src="{}" alt="Event photo" style="width:84px;height:62px;object-fit:cover;'
+                'border:2px solid #16213e;box-shadow:2px 2px 0 #16213e;display:block;" />',
+                obj.image.url,
+            )
+        return "—"
+
+
 class EventCoachInline(admin.TabularInline):
     model = EventCoach
     extra = 1
@@ -125,10 +146,52 @@ class EventSponsorInline(admin.TabularInline):
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Max
 from django.utils import timezone
 
 
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleImageField(forms.ImageField):
+    """Form field supporting multi-file image selection with format & size validation."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault(
+            "widget",
+            MultipleFileInput(attrs={
+                "multiple": True,
+                "accept": "image/jpeg,image/png,image/webp",
+            }),
+        )
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+        if not data:
+            return []
+        files = data if isinstance(data, (list, tuple)) else [data]
+        cleaned_files = []
+        for item in files:
+            if not item:
+                continue
+            cleaned = single_file_clean(item, initial)
+            validate_event_photo(cleaned)
+            cleaned_files.append(cleaned)
+        return cleaned_files
+
+
 class EventAdminForm(forms.ModelForm):
+    bulk_photos = MultipleImageField(
+        required=False,
+        label="Upload multiple photos at once",
+        help_text=(
+            "Select one or more JPG, PNG, or WebP photos (max 8 MB each). "
+            "They will be added to the Event Photos gallery below when you click Save."
+        ),
+    )
+
     class Meta:
         model = Event
         fields = "__all__"
@@ -172,7 +235,7 @@ class EventAdmin(admin.ModelAdmin):
     prepopulated_fields = {"slug": ("title",)}
     list_filter  = ["published", "application_open", "country"]
     search_fields = ["title", "city", "location", "country"]
-    inlines = [EventCoachInline, EventSponsorInline]
+    inlines = [EventPhotoInline, EventCoachInline, EventSponsorInline]
 
     class Media:
         js = ("js/admin_event_slug.js",)
@@ -216,6 +279,13 @@ class EventAdmin(admin.ModelAdmin):
         }),
         ("Customization", {
             "fields": ("custom_html", "sponsors_title", "schedule_title")
+        }),
+        ("Event Photo Gallery (Bulk Upload)", {
+            "fields": ("bulk_photos",),
+            "description": (
+                "Upload workshop photos to showcase on the event page. "
+                "1–4 photos appear as upright cards; 5 or more photos appear in a tilted marquee."
+            ),
         }),
     )
 
@@ -261,9 +331,36 @@ class EventAdmin(admin.ModelAdmin):
             obj.owner = request.user
         super().save_model(request, obj, form, change)
 
+    def save_formset(self, request, form, formset, change):
+        instances = formset.save(commit=False)
+        for obj in formset.deleted_objects:
+            obj.delete()
+        for inst in instances:
+            if isinstance(inst, EventPhoto) and not inst.uploaded_by_id:
+                inst.uploaded_by = request.user
+            inst.save()
+        formset.save_m2m()
+
     def save_related(self, request, form, formsets, change):
         old_co_organizer_ids = set(form.instance.co_organizers.values_list("id", flat=True)) if change else set()
         super().save_related(request, form, formsets, change)
+
+        bulk_files = form.cleaned_data.get("bulk_photos") or []
+        if bulk_files and (request.user.is_superuser or request.user.has_perm("content.add_eventphoto")):
+            current_max = form.instance.photos.aggregate(max_order=Max("order"))["max_order"]
+            next_order = (current_max + 1) if current_max is not None else 1
+            for idx, uploaded_img in enumerate(bulk_files):
+                EventPhoto.objects.create(
+                    event=form.instance,
+                    image=uploaded_img,
+                    order=next_order + idx,
+                    uploaded_by=request.user,
+                )
+            self.message_user(
+                request,
+                f"Uploaded {len(bulk_files)} photo(s) to {form.instance.title}.",
+            )
+
         if change:
             new_co_organizer_ids = set(form.instance.co_organizers.values_list("id", flat=True))
             removed_ids = old_co_organizer_ids - new_co_organizer_ids

@@ -67,6 +67,19 @@ class EventDetailView(DetailView):
         
         from applications.models import Form
         context["application_form"] = Form.objects.filter(event=self.object, is_open=True).first()
+
+        event_photos = [p for p in self.object.photos.all() if p.image]
+        context["event_photos"] = event_photos
+        context["event_photos_count"] = len(event_photos)
+        context["use_photo_marquee"] = len(event_photos) >= 5
+        context["marquee_duration"] = max(24, len(event_photos) * 5)
+        context["event_photos_data"] = [
+            {
+                "url": photo.image.url,
+                "alt": f"{self.object.title} — Photo {idx + 1}",
+            }
+            for idx, photo in enumerate(event_photos)
+        ]
         return context
 
 

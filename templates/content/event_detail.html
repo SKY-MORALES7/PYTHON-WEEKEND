@@ -44,6 +44,7 @@
   <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-6 text-xs font-mono font-bold uppercase tracking-wider overflow-x-auto py-3">
     {% if event.venue_name or event.location or event.city or event.latitude %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Venue</a>{% endif %}
     {% if event.description %}<a href="#about" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">About</a>{% endif %}
+    {% if event_photos %}<a href="#gallery" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Gallery</a>{% endif %}
     {% if event.day1_schedule %}<a href="#schedule" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Schedule</a>{% endif %}
     {% if event.what_you_learn %}<a href="#learn" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">What you'll learn</a>{% endif %}
     {% if event.who_should_apply %}<a href="#who-should-apply" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Who should apply</a>{% endif %}
@@ -160,6 +161,9 @@
       </div>
     </section>
     {% endif %}
+
+    <!-- ── EVENT GALLERY ── -->
+    {% include "content/_event_gallery.html" %}
 
     <!-- ── CUSTOM HTML BLOCK ── -->
     {% if event.custom_html %}

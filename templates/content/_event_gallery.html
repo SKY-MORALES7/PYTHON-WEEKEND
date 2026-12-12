@@ -1,0 +1,506 @@
+{% if event_photos %}
+<section id="gallery" class="pt-4 sm:pt-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <h2 class="header-stroke-blue font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight leading-none"
+        style="border-left: 5px solid #306998; padding-left: 1rem; margin-top: 2rem !important; margin-bottom: 1.25rem !important;">
+      Event Gallery
+    </h2>
+    <span class="font-mono text-xs font-bold uppercase tracking-wider px-2.5 py-1 bg-white border-2 border-shield-navy text-shield-navy shadow-brutal-sm mb-5">
+      {{ event_photos_count }} Photo{{ event_photos_count|pluralize }}
+    </span>
+  </div>
+
+  {% if use_photo_marquee %}
+  <!-- ── 5+ PHOTOS: TILTED CARDS IN CONTINUOUS MARQUEE ── -->
+  <div class="pw-marquee-viewport mt-1" id="pw-gallery-marquee" style="--pw-marquee-duration: {{ marquee_duration }}s;">
+    <div class="pw-marquee-track">
+      <!-- Primary set -->
+      <div class="pw-marquee-group">
+        {% for photo in event_photos %}
+        <button type="button"
+                class="pw-gallery-card pw-gallery-card--tilted"
+                data-photo-index="{{ forloop.counter0 }}"
+                aria-label="Open {{ event.title }} photo {{ forloop.counter }} of {{ event_photos_count }}">
+          <span class="pw-gallery-frame">
+            <img src="{{ photo.image.url }}"
+                 alt="{{ event.title }} — Photo {{ forloop.counter }}"
+                 loading="lazy"
+                 decoding="async"
+                 class="pw-gallery-img" />
+          </span>
+        </button>
+        {% endfor %}
+      </div>
+
+      <!-- Seamless duplicate set -->
+      <div class="pw-marquee-group pw-marquee-duplicate" aria-hidden="true">
+        {% for photo in event_photos %}
+        <button type="button"
+                tabindex="-1"
+                class="pw-gallery-card pw-gallery-card--tilted"
+                data-photo-index="{{ forloop.counter0 }}">
+          <span class="pw-gallery-frame">
+            <img src="{{ photo.image.url }}"
+                 alt=""
+                 loading="lazy"
+                 decoding="async"
+                 class="pw-gallery-img" />
+          </span>
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <!-- ── 1–4 PHOTOS: NORMAL UPRIGHT CARDS ── -->
+  <div class="grid gap-6 mt-3 {% if event_photos_count == 1 %}grid-cols-1 max-w-xl mx-auto{% elif event_photos_count == 2 %}grid-cols-1 sm:grid-cols-2 max-w-4xl mx-auto{% elif event_photos_count == 3 %}grid-cols-1 sm:grid-cols-2 lg:grid-cols-3{% else %}grid-cols-1 sm:grid-cols-2 lg:grid-cols-4{% endif %}">
+    {% for photo in event_photos %}
+    <button type="button"
+            class="pw-gallery-card pw-gallery-card--static"
+            data-photo-index="{{ forloop.counter0 }}"
+            aria-label="Open {{ event.title }} photo {{ forloop.counter }} of {{ event_photos_count }}">
+      <span class="pw-gallery-frame">
+        <img src="{{ photo.image.url }}"
+             alt="{{ event.title }} — Photo {{ forloop.counter }}"
+             loading="lazy"
+             decoding="async"
+             class="pw-gallery-img" />
+      </span>
+    </button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+{{ event_photos_data|json_script:"pw-event-photos-data" }}
+
+<!-- ── LIGHTBOX MODAL ── -->
+<div id="pw-gallery-modal"
+     class="pw-lightbox"
+     role="dialog"
+     aria-modal="true"
+     aria-label="Event photo viewer"
+     hidden>
+  <div class="pw-lightbox-backdrop" data-lightbox-close></div>
+
+  <div class="pw-lightbox-shell">
+    <div class="pw-lightbox-topbar">
+      <span id="pw-lightbox-counter" class="pw-lightbox-counter">1 / {{ event_photos_count }}</span>
+      <button type="button"
+              id="pw-lightbox-close"
+              class="pw-lightbox-btn pw-lightbox-close"
+              data-lightbox-close
+              aria-label="Close photo viewer">
+        &times;
+      </button>
+    </div>
+
+    <div class="pw-lightbox-stage">
+      {% if event_photos_count > 1 %}
+      <button type="button"
+              id="pw-lightbox-prev"
+              class="pw-lightbox-btn pw-lightbox-arrow pw-lightbox-arrow--desktop"
+              aria-label="Previous photo">
+        &#8592;
+      </button>
+      {% endif %}
+
+      <div class="pw-lightbox-frame">
+        <img id="pw-lightbox-img" src="" alt="" class="pw-lightbox-img" />
+      </div>
+
+      {% if event_photos_count > 1 %}
+      <button type="button"
+              id="pw-lightbox-next"
+              class="pw-lightbox-btn pw-lightbox-arrow pw-lightbox-arrow--desktop"
+              aria-label="Next photo">
+        &#8594;
+      </button>
+      {% endif %}
+    </div>
+
+    {% if event_photos_count > 1 %}
+    <div class="pw-lightbox-mobile-nav">
+      <button type="button"
+              class="pw-lightbox-btn pw-lightbox-arrow"
+              data-lightbox-prev
+              aria-label="Previous photo">
+        &#8592; Prev
+      </button>
+      <button type="button"
+              class="pw-lightbox-btn pw-lightbox-arrow"
+              data-lightbox-next
+              aria-label="Next photo">
+        Next &#8594;
+      </button>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+  .pw-gallery-card {
+    display: block;
+    background: #ffffff;
+    border: 2.5px solid #16213E;
+    box-shadow: 5px 5px 0 #16213E;
+    padding: 0.6rem;
+    cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    position: relative;
+    text-align: left;
+  }
+
+  .pw-gallery-card--static {
+    width: 100%;
+  }
+
+  .pw-gallery-card--static:hover,
+  .pw-gallery-card--static:focus-visible {
+    transform: translate(-2px, -3px);
+    box-shadow: 7px 7px 0 #16213E;
+    outline: none;
+  }
+
+  .pw-gallery-frame {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: #e2e8f0;
+    border: 1.5px solid #16213E;
+  }
+
+  .pw-gallery-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.35s ease;
+  }
+
+  .pw-gallery-card:hover .pw-gallery-img {
+    transform: scale(1.04);
+  }
+
+  /* ── Marquee (5+ photos) ─────────────────────────────── */
+  .pw-marquee-viewport {
+    position: relative;
+    overflow: hidden;
+    padding: 2rem 0.25rem 2.4rem;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
+  }
+
+  .pw-marquee-track {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    animation: pw-gallery-marquee var(--pw-marquee-duration, 30s) linear infinite;
+    will-change: transform;
+  }
+
+  .pw-marquee-viewport:hover .pw-marquee-track,
+  .pw-marquee-viewport:focus-within .pw-marquee-track,
+  .pw-marquee-viewport.is-paused .pw-marquee-track {
+    animation-play-state: paused;
+  }
+
+  .pw-marquee-group {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+    padding-right: 1.75rem;
+  }
+
+  .pw-gallery-card--tilted {
+    width: 265px;
+    flex-shrink: 0;
+  }
+
+  @media (min-width: 640px) {
+    .pw-gallery-card--tilted {
+      width: 300px;
+    }
+  }
+
+  .pw-gallery-card--tilted:nth-child(5n + 1) { transform: rotate(-3deg) translateY(-2px); }
+  .pw-gallery-card--tilted:nth-child(5n + 2) { transform: rotate(2.4deg) translateY(6px); }
+  .pw-gallery-card--tilted:nth-child(5n + 3) { transform: rotate(-1.8deg) translateY(-5px); }
+  .pw-gallery-card--tilted:nth-child(5n + 4) { transform: rotate(3.2deg) translateY(4px); }
+  .pw-gallery-card--tilted:nth-child(5n + 5) { transform: rotate(-2.5deg) translateY(2px); }
+
+  .pw-gallery-card--tilted:hover,
+  .pw-gallery-card--tilted:focus-visible {
+    transform: rotate(0deg) scale(1.05) !important;
+    z-index: 15;
+    box-shadow: 8px 8px 0 #16213E;
+    outline: none;
+  }
+
+  @keyframes pw-gallery-marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pw-marquee-viewport {
+      overflow-x: auto;
+      -webkit-mask-image: none;
+      mask-image: none;
+      padding: 1.75rem 0.5rem 2rem;
+    }
+    .pw-marquee-track {
+      animation: none;
+    }
+    .pw-marquee-duplicate {
+      display: none;
+    }
+  }
+
+  /* ── Lightbox Modal ──────────────────────────────────── */
+  .pw-lightbox[hidden] {
+    display: none;
+  }
+
+  .pw-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  .pw-lightbox-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(22, 33, 62, 0.92);
+    backdrop-filter: blur(4px);
+  }
+
+  .pw-lightbox-shell {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1080px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    pointer-events: none;
+  }
+
+  .pw-lightbox-topbar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: auto;
+  }
+
+  .pw-lightbox-counter {
+    font-family: "Martian Mono", monospace;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    background: #FFD43B;
+    color: #16213E;
+    border: 2px solid #16213E;
+    box-shadow: 3px 3px 0 #000000;
+    padding: 0.35rem 0.75rem;
+  }
+
+  .pw-lightbox-stage {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    pointer-events: none;
+  }
+
+  .pw-lightbox-frame {
+    background: #ffffff;
+    border: 3px solid #16213E;
+    box-shadow: 7px 7px 0 #FFB800;
+    padding: 0.5rem;
+    pointer-events: auto;
+    max-width: 100%;
+  }
+
+  .pw-lightbox-img {
+    display: block;
+    max-height: 76vh;
+    max-width: 82vw;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    background: #0f172a;
+  }
+
+  .pw-lightbox-btn {
+    font-family: "Martian Mono", monospace;
+    font-weight: 800;
+    background: #FFB800;
+    color: #16213E;
+    border: 2.5px solid #16213E;
+    box-shadow: 3px 3px 0 #000000;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+    pointer-events: auto;
+  }
+
+  .pw-lightbox-btn:hover {
+    background: #FFD43B;
+    transform: translate(1px, 1px);
+  }
+
+  .pw-lightbox-close {
+    width: 44px;
+    height: 44px;
+    font-size: 1.6rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+  }
+
+  .pw-lightbox-arrow--desktop {
+    width: 48px;
+    height: 48px;
+    font-size: 1.35rem;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pw-lightbox-mobile-nav {
+    display: none;
+    gap: 0.75rem;
+    pointer-events: auto;
+  }
+
+  @media (max-width: 639px) {
+    .pw-lightbox-arrow--desktop {
+      display: none;
+    }
+    .pw-lightbox-mobile-nav {
+      display: flex;
+    }
+    .pw-lightbox-mobile-nav .pw-lightbox-arrow {
+      padding: 0.55rem 1.1rem;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+    }
+    .pw-lightbox-img {
+      max-width: 90vw;
+      max-height: 68vh;
+    }
+  }
+</style>
+
+<script>
+  (function () {
+    var dataEl = document.getElementById('pw-event-photos-data');
+    var modal = document.getElementById('pw-gallery-modal');
+    if (!dataEl || !modal) return;
+
+    var photos = [];
+    try {
+      photos = JSON.parse(dataEl.textContent || '[]');
+    } catch (e) {
+      return;
+    }
+    if (!photos.length) return;
+
+    var imgEl = document.getElementById('pw-lightbox-img');
+    var counterEl = document.getElementById('pw-lightbox-counter');
+    var prevBtn = document.getElementById('pw-lightbox-prev');
+    var nextBtn = document.getElementById('pw-lightbox-next');
+    var marqueeEl = document.getElementById('pw-gallery-marquee');
+    var currentIndex = 0;
+    var touchStartX = null;
+
+    function renderPhoto() {
+      var item = photos[currentIndex];
+      if (!item) return;
+      imgEl.src = item.url;
+      imgEl.alt = item.alt || '';
+      if (counterEl) {
+        counterEl.textContent = (currentIndex + 1) + ' / ' + photos.length;
+      }
+    }
+
+    function openModal(index) {
+      currentIndex = ((index % photos.length) + photos.length) % photos.length;
+      renderPhoto();
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      if (marqueeEl) marqueeEl.classList.add('is-paused');
+    }
+
+    function closeModal() {
+      modal.hidden = true;
+      document.body.style.overflow = '';
+      if (marqueeEl) marqueeEl.classList.remove('is-paused');
+    }
+
+    function stepPhoto(delta) {
+      if (photos.length <= 1) return;
+      currentIndex = ((currentIndex + delta) % photos.length + photos.length) % photos.length;
+      renderPhoto();
+    }
+
+    document.querySelectorAll('#gallery [data-photo-index]').forEach(function (card) {
+      card.addEventListener('click', function () {
+        var idx = parseInt(card.getAttribute('data-photo-index'), 10);
+        if (!isNaN(idx)) openModal(idx);
+      });
+    });
+
+    modal.querySelectorAll('[data-lightbox-close]').forEach(function (el) {
+      el.addEventListener('click', closeModal);
+    });
+
+    if (prevBtn) prevBtn.addEventListener('click', function () { stepPhoto(-1); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { stepPhoto(1); });
+
+    modal.querySelectorAll('[data-lightbox-prev]').forEach(function (el) {
+      el.addEventListener('click', function () { stepPhoto(-1); });
+    });
+    modal.querySelectorAll('[data-lightbox-next]').forEach(function (el) {
+      el.addEventListener('click', function () { stepPhoto(1); });
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (modal.hidden) return;
+      if (e.key === 'Escape') {
+        closeModal();
+      } else if (e.key === 'ArrowRight') {
+        stepPhoto(1);
+      } else if (e.key === 'ArrowLeft') {
+        stepPhoto(-1);
+      }
+    });
+
+    modal.addEventListener('touchstart', function (e) {
+      if (e.changedTouches && e.changedTouches.length) {
+        touchStartX = e.changedTouches[0].clientX;
+      }
+    }, { passive: true });
+
+    modal.addEventListener('touchend', function (e) {
+      if (touchStartX === null || !e.changedTouches || !e.changedTouches.length) return;
+      var dx = e.changedTouches[0].clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) >= 40) {
+        stepPhoto(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+  })();
+</script>
+{% endif %}

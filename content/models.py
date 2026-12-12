@@ -375,7 +375,15 @@ class Event(models.Model):
         errors = {}
 
         if self.application_deadline:
-            if self.application_deadline < today:
+            old_deadline = None
+            if self.pk:
+                old_deadline = (
+                    Event.objects.filter(pk=self.pk)
+                    .values_list("application_deadline", flat=True)
+                    .first()
+                )
+            deadline_changed = (not self.pk) or (self.application_deadline != old_deadline)
+            if deadline_changed and self.application_deadline < today:
                 errors["application_deadline"] = "The application deadline cannot be in the past."
             if self.start_date and self.application_deadline > self.start_date.date():
                 errors["application_deadline"] = "The application deadline cannot be after the event start date."
@@ -749,3 +757,71 @@ class EventSponsor(models.Model):
     @property
     def website(self):
         return self.sponsor.website if self.sponsor else ""
+
+
+# ─────────────────────────────────────────────
+#  EVENT PHOTOS  (organizer-uploaded gallery)
+# ─────────────────────────────────────────────
+
+EVENT_PHOTO_MAX_BYTES = 8 * 1024 * 1024  # 8 MB
+EVENT_PHOTO_ALLOWED_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def validate_event_photo(file_obj):
+    """Validate newly uploaded event gallery images (type & size)."""
+    import os
+    from django.core.exceptions import ValidationError
+    from django.core.files.uploadedfile import UploadedFile
+
+    if not file_obj:
+        return
+
+    name = getattr(file_obj, "name", "") or ""
+    ext = os.path.splitext(name)[1].lower()
+    if ext and ext not in EVENT_PHOTO_ALLOWED_EXTENSIONS:
+        raise ValidationError(
+            "Unsupported image format. Please upload JPG, PNG, or WebP images."
+        )
+
+    # Check size on newly uploaded files only (avoid remote storage fetches on re-save)
+    raw_file = getattr(file_obj, "file", file_obj)
+    if isinstance(raw_file, UploadedFile) or isinstance(file_obj, UploadedFile):
+        size = getattr(file_obj, "size", 0) or 0
+        if size > EVENT_PHOTO_MAX_BYTES:
+            raise ValidationError(
+                "Each photo must be 8 MB or smaller."
+            )
+
+
+class EventPhoto(models.Model):
+    """Gallery photo uploaded by an organizer or admin for an Event."""
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name="photos",
+    )
+    image = models.ImageField(
+        upload_to="events/gallery/",
+        validators=[validate_event_photo],
+        help_text="Upload a JPG, PNG, or WebP photo (max 8 MB).",
+    )
+    order = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Lower numbers appear first in the event gallery.",
+    )
+    uploaded_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="uploaded_event_photos",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Event Photo"
+        verbose_name_plural = "Event Photos"
+
+    def __str__(self):
+        return f"Photo #{self.pk or 'new'} — {self.event.title}"
