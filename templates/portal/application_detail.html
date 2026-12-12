@@ -67,8 +67,8 @@
         </a>
       {% endif %}
     {% endif %}
-    {% if event.start_date %}
-      <a href="/portal/applications/{{ app.id }}/ical/" class="pw-btn pw-btn-light">Add to Calendar (.ics)</a>
+    {% if event.start_date and not is_passed %}
+      <a href="/portal/applications/{{ app.id }}/ical/" class="pw-btn pw-btn-light">Add to Calendar</a>
       {% if google_calendar_url %}
       <a href="{{ google_calendar_url }}" target="_blank" rel="noopener" class="pw-btn pw-btn-light">Google Calendar &nearr;</a>
       {% endif %}

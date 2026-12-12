@@ -83,7 +83,7 @@
       {% if item.app.status == "approved" %}Open Event Pass &amp; Schedule &rarr;{% else %}View Application Details &rarr;{% endif %}
     </a>
     {% if item.event and item.event.start_date and not item.is_passed %}
-    <a href="/portal/applications/{{ item.app.id }}/ical/" class="pw-btn">Add to Calendar (.ics)</a>
+    <a href="/portal/applications/{{ item.app.id }}/ical/" class="pw-btn">Add to Calendar</a>
     {% endif %}
     {% if item.event and item.event.slug %}
     <a href="{% url 'content:event_detail' item.event.slug %}" class="pw-btn pw-btn-light">Public Event Page</a>
