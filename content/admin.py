@@ -123,6 +123,12 @@ class EventPhotoInline(admin.TabularInline):
             )
         return "—"
 
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "order" and field is not None:
+            field.help_text = "Leave at 0 to auto-number at the end, or enter 1, 2, 3… to reorder."
+        return field
+
 
 class EventCoachInline(admin.TabularInline):
     model = EventCoach
@@ -335,9 +341,19 @@ class EventAdmin(admin.ModelAdmin):
         instances = formset.save(commit=False)
         for obj in formset.deleted_objects:
             obj.delete()
+
+        next_photo_order = None
+        if formset.model is EventPhoto:
+            current_max = form.instance.photos.aggregate(max_order=Max("order"))["max_order"]
+            next_photo_order = (current_max + 1) if current_max is not None else 1
+
         for inst in instances:
-            if isinstance(inst, EventPhoto) and not inst.uploaded_by_id:
-                inst.uploaded_by = request.user
+            if isinstance(inst, EventPhoto):
+                if not inst.uploaded_by_id:
+                    inst.uploaded_by = request.user
+                if inst.pk is None and inst.order == 0:
+                    inst.order = next_photo_order
+                    next_photo_order += 1
             inst.save()
         formset.save_m2m()
 

@@ -199,6 +199,35 @@ class EventGalleryTests(TestCase):
         self.assertTrue(all(p.uploaded_by == organizer for p in photos))
         self.assertEqual([p.order for p in photos], [1, 2, 3])
 
+        # Adding 2 more photos via inline rows with default order=0 auto-appends as 4, 5
+        inline_post = {
+            **post_data,
+            "bulk_photos": [],
+            "photos-TOTAL_FORMS": "5",
+            "photos-INITIAL_FORMS": "3",
+            "photos-0-id": str(photos[0].pk),
+            "photos-0-event": str(self.past_event.pk),
+            "photos-0-order": "1",
+            "photos-1-id": str(photos[1].pk),
+            "photos-1-event": str(self.past_event.pk),
+            "photos-1-order": "2",
+            "photos-2-id": str(photos[2].pk),
+            "photos-2-event": str(self.past_event.pk),
+            "photos-2-order": "3",
+            "photos-3-id": "",
+            "photos-3-event": str(self.past_event.pk),
+            "photos-3-image": _make_test_image("inline_4.png"),
+            "photos-3-order": "0",
+            "photos-4-id": "",
+            "photos-4-event": str(self.past_event.pk),
+            "photos-4-image": _make_test_image("inline_5.png"),
+            "photos-4-order": "0",
+        }
+        inline_resp = self.client.post(url, inline_post)
+        self.assertEqual(inline_resp.status_code, 302)
+        all_photos = list(self.past_event.photos.all())
+        self.assertEqual([p.order for p in all_photos], [1, 2, 3, 4, 5])
+
     def test_invalid_photo_format_rejected(self):
         bad_file = SimpleUploadedFile("notes.txt", b"hello", content_type="text/plain")
         with self.assertRaises(ValidationError):
