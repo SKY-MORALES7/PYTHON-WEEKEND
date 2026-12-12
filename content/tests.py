@@ -296,3 +296,15 @@ class EventGalleryTests(TestCase):
         self.past_event.refresh_from_db()
         self.assertFalse(self.past_event.application_open)
         self.assertEqual(self.past_event.photos.count(), 1)
+
+    def test_blog_posts_admin_is_superuser_only(self):
+        org = User.objects.create_user("org_noblog", "noblog@example.com", "StrongPass123!", is_staff=True)
+        super_user = User.objects.create_superuser("superblog", "superblog@example.com", "StrongPass123!")
+
+        self.client.login(username="org_noblog", password="StrongPass123!")
+        self.assertEqual(self.client.get("/admin/content/blogpost/").status_code, 403)
+        admin_index = self.client.get("/admin/")
+        self.assertNotContains(admin_index, "/admin/content/blogpost/")
+
+        self.client.login(username="superblog", password="StrongPass123!")
+        self.assertEqual(self.client.get("/admin/content/blogpost/").status_code, 200)
