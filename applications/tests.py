@@ -118,20 +118,43 @@ class ParticipantPortalTests(TestCase):
         self.assertEqual(admin_resp.status_code, 302)
         self.assertIn("/admin/login/", admin_resp["Location"])
 
-        # Dashboard and detail page show pass, schedule, and submitted answers
+        # Dashboard and detail page show pass, schedule, and calendar export
         dash = self.client.get("/portal/")
         self.assertEqual(dash.status_code, 200)
         self.assertContains(dash, "Python Weekend - Lagos")
         self.assertContains(dash, "Approved")
+        self.assertContains(dash, "Attendee Pass")
+        self.assertContains(dash, "Add to Calendar (.ics)")
+        self.assertNotContains(dash, "My Dashboard")
+        self.assertNotContains(dash, "My Workshop Applications")
+        self.assertNotContains(dash, "Total Applications")
+        self.assertNotContains(dash, "Pending Review")
         self.assertNotContains(dash, f"Application #{created_app.pk}")
+
+        # Sidebar Attendee Pass link redirects straight to /portal/applications/<id>/
+        pass_redirect = self.client.get("/portal/pass/")
+        self.assertEqual(pass_redirect.status_code, 302)
+        self.assertEqual(pass_redirect["Location"], f"/portal/applications/{created_app.pk}/")
 
         detail = self.client.get(f"/portal/applications/{created_app.pk}/")
         self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "&larr; Back</a>")
+        self.assertNotContains(detail, "Back to Dashboard")
         self.assertContains(detail, "Confirmed Attendee Pass")
+        self.assertContains(detail, "Add to Calendar (.ics)")
+        self.assertContains(detail, "Google Calendar")
+        self.assertNotContains(detail, "My Submitted Application Answers")
         self.assertNotContains(detail, "Check-In Pass ID")
         self.assertContains(detail, "Check in at the registration desk with your")
         self.assertContains(detail, "Python Setup")
-        self.assertContains(detail, "Build my first Python app")
+
+        # Per-event iCal download works and contains RFC 5545 event data
+        ical_resp = self.client.get(f"/portal/applications/{created_app.pk}/ical/")
+        self.assertEqual(ical_resp.status_code, 200)
+        self.assertIn("text/calendar", ical_resp["Content-Type"])
+        self.assertContains(ical_resp, "BEGIN:VCALENDAR")
+        self.assertContains(ical_resp, "BEGIN:VEVENT")
+        self.assertContains(ical_resp, "SUMMARY:Python Weekend - Lagos")
 
     def test_approval_creates_account_and_emails_credentials(self):
         self._approve()

@@ -47,7 +47,11 @@
 
         <nav class="pw-nav" aria-label="Portal Navigation">
           <a href="/portal/" class="pw-nav-link {% if active_nav == 'dashboard' %}active{% endif %}">
-            <span>My Dashboard</span>
+            <span>Home</span>
+            <span>&rarr;</span>
+          </a>
+          <a href="/portal/pass/" class="pw-nav-link {% if active_nav == 'pass' %}active{% endif %}">
+            <span>Attendee Pass</span>
             <span>&rarr;</span>
           </a>
           <a href="/portal/resources/" class="pw-nav-link {% if active_nav == 'resources' %}active{% endif %}">

@@ -1,5 +1,5 @@
 {% extends "portal/_base_portal.html" %}
-{% block title %}My Dashboard — Participant Portal{% endblock %}
+{% block title %}Home — Participant Portal{% endblock %}
 
 {% block portal_content %}
 <div class="pw-page-head">
@@ -25,30 +25,6 @@
   <a href="/portal/settings/" class="pw-btn pw-btn-navy">Manage Password &rarr;</a>
 </div>
 {% endif %}
-
-<!-- Overview Stat Tiles -->
-<div class="pw-stats-grid">
-  <div class="pw-stat-tile">
-    <div class="pw-stat-label">Total Applications</div>
-    <div class="pw-stat-val">{{ total_count }}</div>
-  </div>
-  <div class="pw-stat-tile" style="border-top:5px solid #16a34a;">
-    <div class="pw-stat-label">Approved</div>
-    <div class="pw-stat-val" style="color:#15803d;">{{ approved_count }}</div>
-  </div>
-  <div class="pw-stat-tile" style="border-top:5px solid #FFB800;">
-    <div class="pw-stat-label">Pending Review</div>
-    <div class="pw-stat-val" style="color:#a16207;">{{ pending_count }}</div>
-  </div>
-  <div class="pw-stat-tile" style="border-top:5px solid #4B8BBE;">
-    <div class="pw-stat-label">Upcoming Confirmed</div>
-    <div class="pw-stat-val" style="color:#306998;">{{ upcoming_count }}</div>
-  </div>
-</div>
-
-<h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-weight:800; text-transform:uppercase; font-size:1.45rem; margin:0 0 1rem; border-left:5px solid #306998; padding-left:.75rem;">
-  My Workshop Applications
-</h2>
 
 {% for item in items %}
 <div class="pw-card {% if item.app.status == 'approved' %}pw-card-accent-green{% elif item.app.status == 'pending' %}pw-card-accent-yellow{% else %}pw-card-accent-blue{% endif %}">
@@ -88,8 +64,8 @@
       <strong>{% if item.event.start_date %}{{ item.event.start_date|date:"M d, Y" }}{% if item.event.end_date and item.event.end_date.date != item.event.start_date.date %} – {{ item.event.end_date|date:"M d, Y" }}{% endif %}{% else %}TBA{% endif %}</strong>
     </div>
     <div>
-      <div class="pw-label">Start Time</div>
-      <strong>{% if item.event.start_date %}{{ item.event.start_date|time:"h:i A" }}{% else %}TBA{% endif %}</strong>
+      <div class="pw-label">Time</div>
+      <strong>{% if item.event.start_date %}{{ item.event.start_date|time:"g:i A" }}{% if item.event.end_date %} – {{ item.event.end_date|time:"g:i A" }}{% endif %}{% else %}TBA{% endif %}</strong>
     </div>
     <div>
       <div class="pw-label">Venue</div>
@@ -106,6 +82,9 @@
     <a href="/portal/applications/{{ item.app.id }}/" class="pw-btn {% if item.app.status == 'approved' %}pw-btn-navy{% endif %}">
       {% if item.app.status == "approved" %}Open Event Pass &amp; Schedule &rarr;{% else %}View Application Details &rarr;{% endif %}
     </a>
+    {% if item.event and item.event.start_date and not item.is_passed %}
+    <a href="/portal/applications/{{ item.app.id }}/ical/" class="pw-btn">Add to Calendar (.ics)</a>
+    {% endif %}
     {% if item.event and item.event.slug %}
     <a href="{% url 'content:event_detail' item.event.slug %}" class="pw-btn pw-btn-light">Public Event Page</a>
     {% endif %}

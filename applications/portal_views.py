@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.views import LoginView
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.encoding import force_str
@@ -14,7 +14,6 @@ from django.utils.http import urlsafe_base64_decode
 from core.security import check_rate_limit
 from tutorials.models import Tutorial
 
-from .models import Answer
 from .participants import (
     get_participant_applications,
     is_approved_participant,
@@ -116,6 +115,119 @@ def dashboard(request):
 
 
 @approved_participant_required
+def attendee_pass_redirect(request):
+    """Redirect to the participant's upcoming approved event pass (or most recent approved pass)."""
+    applications = list(get_participant_applications(request.user))
+    if not applications:
+        return redirect("/portal/")
+
+    now = timezone.now()
+    target = None
+    for app in applications:
+        ev = app.event
+        is_passed = bool(
+            ev and (
+                (ev.end_date and ev.end_date < now)
+                or (not ev.end_date and ev.start_date and ev.start_date < now)
+            )
+        )
+        if not is_passed:
+            target = app
+            break
+
+    if target is None:
+        target = applications[0]
+
+    return redirect(f"/portal/applications/{target.pk}/")
+
+
+def _ical_escape(text):
+    return (
+        str(text or "")
+        .replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+    )
+
+
+def _format_event_location(ev):
+    if not ev:
+        return ""
+    parts = [p.strip() for p in [ev.venue_name, ev.location, ev.city, ev.country] if p and p.strip()]
+    seen = []
+    for p in parts:
+        if p not in seen:
+            seen.append(p)
+    return ", ".join(seen)
+
+
+def _google_calendar_url(ev):
+    if not ev or not ev.start_date:
+        return ""
+    from datetime import timezone as dt_timezone
+    start_utc = ev.start_date.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    end_dt = ev.end_date or ev.start_date
+    end_utc = end_dt.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    params = urlencode({
+        "action": "TEMPLATE",
+        "text": ev.title or "Python Weekend Workshop",
+        "dates": f"{start_utc}/{end_utc}",
+        "location": _format_event_location(ev),
+        "details": (ev.description[:400] if ev.description else "Python Weekend Workshop — confirmed attendee pass."),
+    })
+    return f"https://calendar.google.com/calendar/render?{params}"
+
+
+@approved_participant_required
+def application_ical(request, pk):
+    """Download an RFC 5545 .ics calendar file for a participant's approved workshop."""
+    from datetime import timezone as dt_timezone
+
+    app = get_participant_applications(request.user).filter(pk=pk).first()
+    if app is None or not app.event or not app.event.start_date:
+        raise Http404("Event calendar entry not found.")
+
+    ev = app.event
+    dtstart = ev.start_date.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    dtend = (ev.end_date or ev.start_date).astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    dtstamp = timezone.now().astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    location = _format_event_location(ev)
+    description = ev.description[:400] if ev.description else f"Python Weekend workshop — {ev.title}."
+    portal_url = request.build_absolute_uri(f"/portal/applications/{app.pk}/")
+
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Python Weekend//Participant Portal//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        "BEGIN:VEVENT",
+        f"UID:pw-event-{ev.pk}-app-{app.pk}@pythonweekend.org",
+        f"DTSTAMP:{dtstamp}",
+        f"DTSTART:{dtstart}",
+        f"DTEND:{dtend}",
+        f"SUMMARY:{_ical_escape(ev.title)}",
+        f"LOCATION:{_ical_escape(location)}",
+        f"DESCRIPTION:{_ical_escape(description)}",
+        f"URL:{portal_url}",
+        "BEGIN:VALARM",
+        "TRIGGER:-P1D",
+        "ACTION:DISPLAY",
+        f"DESCRIPTION:Reminder: {_ical_escape(ev.title)} starts tomorrow!",
+        "END:VALARM",
+        "END:VEVENT",
+        "END:VCALENDAR",
+    ]
+    ics_body = "\r\n".join(lines) + "\r\n"
+    filename = f"{ev.slug or f'python-weekend-{ev.pk}'}.ics"
+    response = HttpResponse(ics_body, content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@approved_participant_required
 def application_detail(request, pk):
     app = get_participant_applications(request.user).filter(pk=pk).first()
     if app is None:
@@ -129,15 +241,6 @@ def application_detail(request, pk):
             or (not ev.end_date and ev.start_date and ev.start_date < now)
         )
     )
-
-    answers = list(app.answers.select_related("question").all())
-    if not answers and app.form:
-        answers = list(
-            Answer.objects.filter(
-                question__form=app.form,
-                applicant_email__iexact=app.email,
-            ).select_related("question")
-        )
 
     schedule_days = []
     if ev:
@@ -161,12 +264,12 @@ def application_detail(request, pk):
             })
 
     return render(request, "portal/application_detail.html", {
-        "active_nav": "dashboard",
+        "active_nav": "pass",
         "app": app,
         "event": ev,
         "is_passed": is_passed,
-        "answers": answers,
         "schedule_days": schedule_days,
+        "google_calendar_url": _google_calendar_url(ev),
     })
 
 

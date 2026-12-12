@@ -3,7 +3,7 @@
 
 {% block portal_content %}
 <div style="margin-bottom:1.25rem;">
-  <a href="/portal/" class="pw-btn pw-btn-light" style="padding:.45rem .9rem; font-size:.68rem;">&larr; Back to Dashboard</a>
+  <a href="/portal/" class="pw-btn pw-btn-light" style="padding:.45rem .9rem; font-size:.68rem;">&larr; Back</a>
 </div>
 
 <div class="pw-page-head">
@@ -55,20 +55,26 @@
     </div>
   </div>
 
-  {% if event.venue_name or event.location or event.latitude %}
   <div style="margin-top:1.25rem; display:flex; gap:.75rem; flex-wrap:wrap;">
-    {% if event.latitude and event.longitude %}
-      <a href="https://www.google.com/maps/dir/?api=1&destination={{ event.latitude }},{{ event.longitude }}" target="_blank" rel="noopener" class="pw-btn">
-        Get Venue Directions &rarr;
-      </a>
-    {% else %}
-      <a href="https://www.google.com/maps/search/?api=1&query={{ event.venue_name|urlencode }}+{{ event.location|urlencode }}+{{ event.city|urlencode }}" target="_blank" rel="noopener" class="pw-btn">
-        Find Venue on Maps &rarr;
-      </a>
+    {% if event.venue_name or event.location or event.latitude %}
+      {% if event.latitude and event.longitude %}
+        <a href="https://www.google.com/maps/dir/?api=1&destination={{ event.latitude }},{{ event.longitude }}" target="_blank" rel="noopener" class="pw-btn">
+          Get Venue Directions &rarr;
+        </a>
+      {% else %}
+        <a href="https://www.google.com/maps/search/?api=1&query={{ event.venue_name|urlencode }}+{{ event.location|urlencode }}+{{ event.city|urlencode }}" target="_blank" rel="noopener" class="pw-btn">
+          Find Venue on Maps &rarr;
+        </a>
+      {% endif %}
+    {% endif %}
+    {% if event.start_date %}
+      <a href="/portal/applications/{{ app.id }}/ical/" class="pw-btn pw-btn-light">Add to Calendar (.ics)</a>
+      {% if google_calendar_url %}
+      <a href="{{ google_calendar_url }}" target="_blank" rel="noopener" class="pw-btn pw-btn-light">Google Calendar &nearr;</a>
+      {% endif %}
     {% endif %}
     <a href="/portal/resources/" class="pw-btn pw-btn-light">Open Prep Tutorials</a>
   </div>
-  {% endif %}
   {% endif %}
 </div>
 
@@ -129,23 +135,4 @@
   <a href="/portal/resources/" class="pw-btn">Explore Free Tutorials &rarr;</a>
 </div>
 {% endif %}
-
-<!-- Submitted Answers -->
-<div class="pw-card">
-  <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.4rem; font-weight:800; text-transform:uppercase; margin:0 0 .35rem;">
-    My Submitted Application Answers
-  </h2>
-  <p class="pw-subtitle" style="margin-bottom:1.1rem;">Read-only copy of the responses you submitted for this workshop.</p>
-
-  {% if answers %}
-    {% for ans in answers %}
-    <div class="pw-answer-box">
-      <div style="font-weight:800; font-size:.9rem; color:#16213e; margin-bottom:.3rem;">{{ ans.question.title }}</div>
-      <div style="color:#334155; font-size:.94rem; white-space:pre-wrap; line-height:1.55;">{{ ans.answer|default:"(No answer provided)" }}</div>
-    </div>
-    {% endfor %}
-  {% else %}
-    <p style="margin:0; color:#64748b; font-style:italic;">No individual form responses were recorded for this application.</p>
-  {% endif %}
-</div>
 {% endblock %}

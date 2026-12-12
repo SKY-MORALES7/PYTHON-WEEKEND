@@ -10,9 +10,11 @@ urlpatterns = [
 
     # Participant portal (also mounted directly at /portal/ in project urls)
     path("portal/", portal_views.dashboard, name="portal_dashboard"),
+    path("portal/pass/", portal_views.attendee_pass_redirect, name="portal_pass"),
     path("portal/login/", portal_views.PortalLoginView.as_view(), name="portal_login"),
     path("portal/logout/", LogoutView.as_view(next_page="/portal/login/"), name="portal_logout"),
     path("portal/applications/<int:pk>/", portal_views.application_detail, name="portal_application_detail"),
+    path("portal/applications/<int:pk>/ical/", portal_views.application_ical, name="portal_application_ical"),
     path("portal/resources/", portal_views.resources, name="portal_resources"),
     path("portal/settings/", portal_views.settings_view, name="portal_settings"),
     path("portal/password/", portal_views.change_password, name="portal_password"),

@@ -30,9 +30,11 @@ urlpatterns = [
     path("organize/", RedirectView.as_view(url="/applications/organize/", permanent=False)),
     # Participant Portal (clean root-level URLs, completely separate from /admin/)
     path("portal/", portal_views.dashboard, name="portal_root"),
+    path("portal/pass/", portal_views.attendee_pass_redirect, name="portal_pass_root"),
     path("portal/login/", portal_views.PortalLoginView.as_view(), name="portal_login_root"),
     path("portal/logout/", LogoutView.as_view(next_page="/portal/login/"), name="portal_logout_root"),
     path("portal/applications/<int:pk>/", portal_views.application_detail, name="portal_application_detail_root"),
+    path("portal/applications/<int:pk>/ical/", portal_views.application_ical, name="portal_application_ical_root"),
     path("portal/resources/", portal_views.resources, name="portal_resources_root"),
     path("portal/settings/", portal_views.settings_view, name="portal_settings_root"),
     path("portal/password/", portal_views.change_password, name="portal_password_root"),
