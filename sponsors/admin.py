@@ -13,9 +13,9 @@ from .models import Sponsor
 
 @admin.register(Sponsor)
 class SponsorAdmin(admin.ModelAdmin):
-    list_display  = ["name", "tier", "category", "active"]
-    list_editable = ["active", "category"]
-    list_filter   = ["tier", "category", "active"]
+    list_display  = ["name", "tier", "active"]
+    list_editable = ["active"]
+    list_filter   = ["tier", "active"]
     search_fields = ["name", "tagline"]
 
     def get_changelist(self, request, **kwargs):
@@ -44,12 +44,10 @@ class SponsorAdmin(admin.ModelAdmin):
             def __init__(self, *f_args, **f_kwargs):
                 super().__init__(*f_args, **f_kwargs)
                 if not request.user.is_superuser:
-                    # If this sponsor was not added by the current user, disable inline editing for active and category
+                    # If this sponsor was not added by the current user, disable inline editing for active
                     if self.instance and self.instance.pk and self.instance.created_by_id != request.user.id:
                         if "active" in self.fields:
                             del self.fields["active"]
-                        if "category" in self.fields:
-                            del self.fields["category"]
         return ScopedSponsorChangelistForm
 
     def has_view_permission(self, request, obj=None):

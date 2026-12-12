@@ -1578,7 +1578,6 @@
     "website": "https://codecampus.com.ng/",
     "tagline": "Encouraging future coders",
     "tier": "community",
-    "category": "community_supporter",
     "active": true
   }
 },
@@ -1591,7 +1590,6 @@
     "website": "",
     "tagline": "Helping To Improve the world of programming",
     "tier": "community",
-    "category": "community_supporter",
     "active": true
   }
 }
