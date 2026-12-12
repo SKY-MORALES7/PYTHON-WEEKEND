@@ -383,7 +383,12 @@ class Event(models.Model):
                     .first()
                 )
             deadline_changed = (not self.pk) or (self.application_deadline != old_deadline)
-            if deadline_changed and self.application_deadline < today:
+            if (
+                deadline_changed
+                and self.is_upcoming
+                and self.application_open
+                and self.application_deadline < today
+            ):
                 errors["application_deadline"] = "The application deadline cannot be in the past."
             if self.start_date and self.application_deadline > self.start_date.date():
                 errors["application_deadline"] = "The application deadline cannot be after the event start date."

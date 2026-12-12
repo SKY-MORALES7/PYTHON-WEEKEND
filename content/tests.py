@@ -203,3 +203,8 @@ class EventGalleryTests(TestCase):
         bad_file = SimpleUploadedFile("notes.txt", b"hello", content_type="text/plain")
         with self.assertRaises(ValidationError):
             validate_event_photo(bad_file)
+
+    def test_past_event_allows_past_deadline_on_edit(self):
+        # Even if application_deadline is changed/filled in on a past event, clean() must allow it
+        self.past_event.application_deadline = (timezone.now() - timezone.timedelta(days=35)).date()
+        self.past_event.full_clean()
