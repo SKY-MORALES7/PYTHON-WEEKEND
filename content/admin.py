@@ -202,6 +202,22 @@ class EventAdminForm(forms.ModelForm):
         model = Event
         fields = "__all__"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if (
+            self.instance
+            and self.instance.pk
+            and self.instance.start_date
+            and self.instance.start_date < timezone.now()
+            and "application_open" in self.fields
+        ):
+            self.initial["application_open"] = False
+            self.fields["application_open"].initial = False
+            self.fields["application_open"].disabled = True
+            self.fields["application_open"].help_text = (
+                "Applications are automatically closed because this event's start date has passed."
+            )
+
     def clean(self):
         cleaned_data = super().clean()
         start_date = cleaned_data.get("start_date")
@@ -215,7 +231,10 @@ class EventAdminForm(forms.ModelForm):
             raise ValidationError({"end_date": "End date cannot be earlier than start date."})
 
         if application_open and start_date and start_date < timezone.now():
-            raise ValidationError({"application_open": "The start date has already passed. Applications cannot be open for a past event."})
+            if self.instance and self.instance.pk:
+                cleaned_data["application_open"] = False
+            else:
+                raise ValidationError({"application_open": "The start date has already passed. Applications cannot be open for a past event."})
 
         if not published and title:
             from django.utils.text import slugify

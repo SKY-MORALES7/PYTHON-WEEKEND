@@ -237,3 +237,62 @@ class EventGalleryTests(TestCase):
         # Even if application_deadline is changed/filled in on a past event, clean() must allow it
         self.past_event.application_deadline = (timezone.now() - timezone.timedelta(days=35)).date()
         self.past_event.full_clean()
+
+    def test_past_event_with_stale_application_open_auto_closes_on_admin_save(self):
+        self.past_event.application_open = True
+        self.past_event.save()
+        User.objects.create_superuser("superphoto", "super@example.com", "StrongPass123!")
+        self.client.login(username="superphoto", password="StrongPass123!")
+
+        url = f"/admin/content/event/{self.past_event.pk}/change/"
+        get_resp = self.client.get(url)
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertContains(get_resp, "Applications are automatically closed because this event")
+
+        post_resp = self.client.post(url, {
+            "title": self.past_event.title,
+            "slug": self.past_event.slug,
+            "tagline": "",
+            "published": "on",
+            "application_open": "on",
+            "start_date_0": self.past_event.start_date.strftime("%Y-%m-%d"),
+            "start_date_1": self.past_event.start_date.strftime("%H:%M:%S"),
+            "end_date_0": self.past_event.end_date.strftime("%Y-%m-%d"),
+            "end_date_1": self.past_event.end_date.strftime("%H:%M:%S"),
+            "location": "",
+            "venue_name": "",
+            "city": "Abuja",
+            "country": "Nigeria",
+            "description": self.past_event.description,
+            "day1_title": "",
+            "day1_schedule": "",
+            "day2_title": "",
+            "day2_schedule": "",
+            "day3_title": "",
+            "day3_schedule": "",
+            "what_you_learn": "",
+            "who_should_apply": "",
+            "faq": "",
+            "application_deadline": self.past_event.application_deadline.strftime("%Y-%m-%d"),
+            "expected_attendees": "50",
+            "custom_html": "",
+            "sponsors_title": "",
+            "schedule_title": "",
+            "photos-TOTAL_FORMS": "0",
+            "photos-INITIAL_FORMS": "0",
+            "photos-MIN_NUM_FORMS": "0",
+            "photos-MAX_NUM_FORMS": "1000",
+            "event_coaches-TOTAL_FORMS": "0",
+            "event_coaches-INITIAL_FORMS": "0",
+            "event_coaches-MIN_NUM_FORMS": "0",
+            "event_coaches-MAX_NUM_FORMS": "1000",
+            "event_sponsors-TOTAL_FORMS": "0",
+            "event_sponsors-INITIAL_FORMS": "0",
+            "event_sponsors-MIN_NUM_FORMS": "0",
+            "event_sponsors-MAX_NUM_FORMS": "1000",
+            "bulk_photos": [_make_test_image("recap.png")],
+        })
+        self.assertEqual(post_resp.status_code, 302)
+        self.past_event.refresh_from_db()
+        self.assertFalse(self.past_event.application_open)
+        self.assertEqual(self.past_event.photos.count(), 1)
