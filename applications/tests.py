@@ -158,6 +158,36 @@ class ParticipantPortalTests(TestCase):
         self.assertContains(ical_resp, "BEGIN:VEVENT")
         self.assertContains(ical_resp, "SUMMARY:Python Weekend - Lagos")
 
+        # Learning Hub removes "Start Main Tutorial" and opens chapters inside the portal
+        from tutorials.models import Tutorial, TutorialSection
+        tut = Tutorial.objects.create(
+            title="HTML Basics",
+            slug="html-basics",
+            excerpt="Learn HTML and CSS",
+            resource_type="workshop_tutorial",
+            estimated_minutes=15,
+            published=True,
+        )
+        TutorialSection.objects.create(
+            tutorial=tut,
+            order=1,
+            heading="Your First Tag",
+            body="HTML uses tags to structure pages.",
+            code_block="<h1>Hello Python Weekend</h1>",
+            language="html",
+        )
+        hub = self.client.get("/portal/resources/")
+        self.assertEqual(hub.status_code, 200)
+        self.assertNotContains(hub, "Start Main Tutorial")
+        self.assertContains(hub, "/portal/resources/html-basics/")
+
+        tut_page = self.client.get("/portal/resources/html-basics/")
+        self.assertEqual(tut_page.status_code, 200)
+        self.assertContains(tut_page, "HTML Basics")
+        self.assertContains(tut_page, "Your First Tag")
+        self.assertContains(tut_page, "Hello Python Weekend")
+        self.assertContains(tut_page, "&larr; Back</a>")
+
     def test_approval_creates_account_and_emails_credentials(self):
         self._approve()
         user = User.objects.get(email="ada@example.com")

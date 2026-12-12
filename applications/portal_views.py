@@ -296,6 +296,43 @@ def resources(request):
 
 
 @approved_participant_required
+def resource_detail(request, slug):
+    """Render a published tutorial chapter or extension inside the Participant Portal workspace."""
+    tutorial = (
+        Tutorial.objects.filter(published=True, slug=slug)
+        .prefetch_related("sections")
+        .first()
+    )
+    if tutorial is None:
+        raise Http404("Tutorial not found.")
+
+    sections = list(tutorial.sections.all())
+    siblings = list(
+        Tutorial.objects.filter(
+            published=True,
+            resource_type=tutorial.resource_type,
+        ).order_by("id")
+    )
+    prev_tutorial = None
+    next_tutorial = None
+    for idx, item in enumerate(siblings):
+        if item.pk == tutorial.pk:
+            if idx > 0:
+                prev_tutorial = siblings[idx - 1]
+            if idx + 1 < len(siblings):
+                next_tutorial = siblings[idx + 1]
+            break
+
+    return render(request, "portal/resource_detail.html", {
+        "active_nav": "resources",
+        "tutorial": tutorial,
+        "sections": sections,
+        "prev_tutorial": prev_tutorial,
+        "next_tutorial": next_tutorial,
+    })
+
+
+@approved_participant_required
 def settings_view(request):
     profile_form = PortalProfileForm(
         request.user,

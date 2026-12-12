@@ -1,0 +1,240 @@
+{% extends "portal/_base_portal.html" %}
+{% block title %}{{ tutorial.title }} — Learning Hub{% endblock %}
+
+{% block extra_head %}
+<style>
+  .pw-tut-toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+  }
+
+  .pw-tut-toc-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.7rem;
+    background: #ffffff;
+    border: 2px solid #16213e;
+    box-shadow: 2px 2px 0 #16213e;
+    color: #16213e;
+    text-decoration: none;
+    font-family: "Martian Mono", monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+    transition: all 0.15s ease;
+  }
+
+  .pw-tut-toc-pill:hover {
+    background: #FFD43B;
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 #16213e;
+  }
+
+  .pw-tut-prose p {
+    margin: 0 0 0.9rem;
+    color: #1e293b;
+    font-size: 0.96rem;
+    line-height: 1.7;
+  }
+
+  .pw-tut-prose p:last-child {
+    margin-bottom: 0;
+  }
+
+  .pw-code-box {
+    margin-top: 1.1rem;
+    border: 2.5px solid #16213e;
+    box-shadow: 4px 4px 0 #16213e;
+    overflow: hidden;
+    background: #0f172a;
+  }
+
+  .pw-code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.55rem 0.9rem;
+    background: #16213e;
+    border-bottom: 1.5px solid rgba(255, 255, 255, 0.15);
+  }
+
+  .pw-code-lang {
+    font-family: "Martian Mono", monospace;
+    font-size: 0.66rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #FFD43B;
+  }
+
+  .pw-code-copy {
+    font-family: "Martian Mono", monospace;
+    font-size: 0.66rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: #ffffff;
+    color: #16213e;
+    border: 1.5px solid #16213e;
+    padding: 0.25rem 0.65rem;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .pw-code-copy:hover {
+    background: #FFD43B;
+  }
+
+  .pw-code-pre {
+    margin: 0;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+    font-family: "Martian Mono", Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.65;
+    color: #e2e8f0;
+    white-space: pre;
+  }
+
+  .pw-tut-nav-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    margin-top: 1.75rem;
+  }
+</style>
+{% endblock %}
+
+{% block portal_content %}
+<div style="margin-bottom:1.25rem;">
+  <a href="/portal/resources/" class="pw-btn pw-btn-light" style="padding:.45rem .9rem; font-size:.68rem;">&larr; Back</a>
+</div>
+
+<!-- Portal Tutorial Header Banner -->
+<div class="pw-pass">
+  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:.85rem;">
+    <span class="pw-tag pw-pending" style="border-color:#fff;">{{ tutorial.get_difficulty_display }}</span>
+    <span class="pw-tag pw-blue-tag" style="border-color:#fff;">{{ tutorial.get_resource_type_display }}</span>
+    {% if tutorial.estimated_minutes %}
+    <span style="font-family:'Martian Mono',monospace; font-size:.7rem; color:#cbd5e1; font-weight:700; margin-left:auto;">
+      {{ tutorial.estimated_minutes }} MIN READ
+    </span>
+    {% endif %}
+  </div>
+
+  <h1 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:2.15rem; font-weight:800; text-transform:uppercase; line-height:1.08; margin:0 0 .5rem; color:#ffffff;">
+    {{ tutorial.title }}
+  </h1>
+
+  {% if tutorial.excerpt %}
+  <p style="margin:0; color:#cbd5e1; font-size:.96rem; line-height:1.6; max-width:740px;">
+    {{ tutorial.excerpt }}
+  </p>
+  {% endif %}
+
+  {% if tutorial.cover_image %}
+  <div style="margin-top:1.25rem; border:2px solid rgba(255,255,255,0.28); overflow:hidden;">
+    <img src="{{ tutorial.cover_image.url }}" alt="{{ tutorial.title }}" style="width:100%; max-height:300px; object-fit:cover; display:block;" />
+  </div>
+  {% endif %}
+</div>
+
+{% if sections|length > 1 %}
+<div class="pw-card pw-card-accent-yellow" style="padding:1.15rem 1.35rem;">
+  <div class="pw-label" style="color:#92400e;">In This Chapter</div>
+  <div class="pw-tut-toc">
+    {% for sec in sections %}
+      {% if sec.heading %}
+      <a href="#section-{{ forloop.counter }}" class="pw-tut-toc-pill">
+        <span style="color:#306998;">0{{ forloop.counter }}</span>
+        <span>{{ sec.heading }}</span>
+      </a>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if tutorial.content %}
+<div class="pw-card pw-card-accent-blue">
+  <div class="pw-tut-prose">
+    {{ tutorial.content|linebreaks }}
+  </div>
+</div>
+{% endif %}
+
+{% for sec in sections %}
+<article id="section-{{ forloop.counter }}" class="pw-card pw-card-accent-blue">
+  <div style="display:flex; align-items:center; gap:.65rem; margin-bottom:.75rem; flex-wrap:wrap;">
+    <span class="pw-tag pw-blue-tag">Step {{ forloop.counter|stringformat:"02d" }}</span>
+    {% if sec.heading %}
+    <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.55rem; font-weight:800; text-transform:uppercase; margin:0; color:#16213e;">
+      {{ sec.heading }}
+    </h2>
+    {% endif %}
+  </div>
+
+  {% if sec.body %}
+  <div class="pw-tut-prose">
+    {{ sec.body|linebreaks }}
+  </div>
+  {% endif %}
+
+  {% if sec.code_block %}
+  <div class="pw-code-box">
+    <div class="pw-code-head">
+      <span class="pw-code-lang">{{ sec.get_language_display }}</span>
+      <button type="button" class="pw-code-copy" data-copy-code>Copy</button>
+    </div>
+    <pre class="pw-code-pre"><code>{{ sec.code_block }}</code></pre>
+  </div>
+  {% endif %}
+</article>
+{% empty %}
+{% if not tutorial.content %}
+<div class="pw-card" style="text-align:center; padding:2rem;">
+  <p style="margin:0; color:#64748b; font-weight:600;">Content for this chapter is coming soon.</p>
+</div>
+{% endif %}
+{% endfor %}
+
+<div class="pw-tut-nav-row">
+  <div>
+    {% if prev_tutorial %}
+    <a href="/portal/resources/{{ prev_tutorial.slug }}/" class="pw-btn pw-btn-light">&larr; {{ prev_tutorial.title|truncatechars:32 }}</a>
+    {% else %}
+    <a href="/portal/resources/" class="pw-btn pw-btn-light">&larr; Back to Learning Hub</a>
+    {% endif %}
+  </div>
+  <div>
+    {% if next_tutorial %}
+    <a href="/portal/resources/{{ next_tutorial.slug }}/" class="pw-btn pw-btn-navy">Next: {{ next_tutorial.title|truncatechars:32 }} &rarr;</a>
+    {% else %}
+    <a href="/portal/resources/" class="pw-btn">Finish Chapter &rarr;</a>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  (function () {
+    document.querySelectorAll('[data-copy-code]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var box = btn.closest('.pw-code-box');
+        var code = box ? box.querySelector('code') : null;
+        if (!code) return;
+        var text = code.textContent || '';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            btn.textContent = 'Copied ✓';
+            setTimeout(function () { btn.textContent = 'Copy'; }, 1800);
+          });
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}
