@@ -9,15 +9,15 @@ USERNAME_REGEX = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 class PortalAuthenticationForm(AuthenticationForm):
-    """Allows approved participants to log in using their Username and Password."""
+    """Allows approved participants to log in using their Username or Email and Password."""
 
     username = forms.CharField(
-        label="Username",
-        max_length=150,
+        label="Username or Email",
+        max_length=254,
         widget=forms.TextInput(attrs={
             "autofocus": True,
             "autocomplete": "username",
-            "placeholder": "e.g. Ada4821",
+            "placeholder": "Enter your username or email",
         }),
     )
     password = forms.CharField(
@@ -30,7 +30,7 @@ class PortalAuthenticationForm(AuthenticationForm):
     )
 
     error_messages = {
-        "invalid_login": "Incorrect username or password. Please try again.",
+        "invalid_login": "Incorrect username/email or password. Please try again.",
         "inactive": "This account is currently inactive. Please contact the Python Weekend team.",
         "not_approved": "Access to the Participant Portal is only available to approved workshop participants.",
     }
@@ -46,15 +46,34 @@ class PortalAuthenticationForm(AuthenticationForm):
             )
 
     def clean(self):
-        username = (self.cleaned_data.get("username") or "").strip()
+        identifier = (self.cleaned_data.get("username") or "").strip()
         password = self.cleaned_data.get("password")
 
-        if username and password:
+        if identifier and password:
             self.user_cache = authenticate(
                 self.request,
-                username=username,
+                username=identifier,
                 password=password,
             )
+            if self.user_cache is None and "@" in identifier:
+                for candidate in User.objects.filter(email__iexact=identifier):
+                    authed = authenticate(
+                        self.request,
+                        username=candidate.username,
+                        password=password,
+                    )
+                    if authed is not None:
+                        self.user_cache = authed
+                        break
+            elif self.user_cache is None:
+                candidate = User.objects.filter(username__iexact=identifier).first()
+                if candidate is not None:
+                    self.user_cache = authenticate(
+                        self.request,
+                        username=candidate.username,
+                        password=password,
+                    )
+
             if self.user_cache is None:
                 raise self.get_invalid_login_error()
             self.confirm_login_allowed(self.user_cache)
