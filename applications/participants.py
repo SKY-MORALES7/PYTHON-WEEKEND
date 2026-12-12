@@ -74,6 +74,40 @@ def provision_participant_account(application):
     return user, password, True
 
 
+def get_participant_initials(user):
+    """Return 1-2 uppercase initials from the participant's name (or username fallback)."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return "PW"
+
+    first = (getattr(user, "first_name", "") or "").strip()
+    last = (getattr(user, "last_name", "") or "").strip()
+    if first and last:
+        return f"{first[0]}{last[0]}".upper()
+
+    full = f"{first} {last}".strip()
+    if full:
+        parts = [p for p in full.split() if p]
+        if len(parts) >= 2:
+            return f"{parts[0][0]}{parts[1][0]}".upper()
+        return parts[0][:2].upper()
+
+    username = (getattr(user, "username", "") or "").strip()
+    return (username[:2] or "PW").upper()
+
+
+def get_participant_avatar_url(user):
+    """Safely return the participant's uploaded avatar URL, or None if not set."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return None
+    try:
+        profile = user.participant_profile
+        if profile and profile.avatar:
+            return profile.avatar.url
+    except Exception:
+        return None
+    return None
+
+
 def is_approved_participant(user):
     """Return True only if this user has at least one approved EventApplication."""
     from .models import EventApplication

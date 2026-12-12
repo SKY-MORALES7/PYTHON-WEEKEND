@@ -14,6 +14,7 @@ from django.utils.http import urlsafe_base64_decode
 from core.security import check_rate_limit
 from tutorials.models import Tutorial
 
+from .models import ParticipantProfile
 from .participants import (
     get_participant_applications,
     is_approved_participant,
@@ -21,6 +22,7 @@ from .participants import (
 )
 from .portal_forms import (
     PortalAuthenticationForm,
+    PortalAvatarForm,
     PortalPasswordChangeForm,
     PortalPasswordResetRequestForm,
     PortalProfileForm,
@@ -334,6 +336,7 @@ def resource_detail(request, slug):
 
 @approved_participant_required
 def settings_view(request):
+    avatar_form = PortalAvatarForm()
     profile_form = PortalProfileForm(
         request.user,
         initial={"username": request.user.username},
@@ -342,7 +345,23 @@ def settings_view(request):
 
     if request.method == "POST":
         action = request.POST.get("action", "")
-        if action == "update_profile":
+        if action == "update_avatar":
+            avatar_form = PortalAvatarForm(request.POST, request.FILES)
+            if avatar_form.is_valid():
+                profile, _ = ParticipantProfile.objects.get_or_create(user=request.user)
+                profile.avatar = avatar_form.cleaned_data["avatar"]
+                profile.save(update_fields=["avatar", "updated_at"])
+                messages.success(request, "Your profile photo has been updated.")
+                return redirect("/portal/settings/")
+        elif action == "remove_avatar":
+            profile = ParticipantProfile.objects.filter(user=request.user).first()
+            if profile and profile.avatar:
+                profile.avatar.delete(save=False)
+                profile.avatar = None
+                profile.save(update_fields=["avatar", "updated_at"])
+                messages.success(request, "Your profile photo has been removed.")
+            return redirect("/portal/settings/")
+        elif action == "update_profile":
             profile_form = PortalProfileForm(request.user, request.POST)
             if profile_form.is_valid():
                 new_username = profile_form.cleaned_data["username"]
@@ -363,6 +382,7 @@ def settings_view(request):
 
     return render(request, "portal/settings.html", {
         "active_nav": "settings",
+        "avatar_form": avatar_form,
         "profile_form": profile_form,
         "password_form": password_form,
     })

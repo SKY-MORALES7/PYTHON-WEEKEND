@@ -309,6 +309,48 @@ class ParticipantPortalTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.check_password("NewStrongPass99!"))
 
+        # Avatar initials fallback -> upload photo -> remove photo
+        import io
+        import shutil
+        import tempfile
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        tmp_media = tempfile.mkdtemp(prefix="pw_avatar_test_")
+        self.addCleanup(lambda: shutil.rmtree(tmp_media, ignore_errors=True))
+        with override_settings(
+            MEDIA_ROOT=tmp_media,
+            STORAGES={
+                "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+            },
+        ):
+            before_avatar = self.client.get("/portal/")
+            self.assertEqual(before_avatar.status_code, 200)
+            self.assertContains(before_avatar, '<span class="pw-avatar-initials">CB</span>')
+
+            buf = io.BytesIO()
+            Image.new("RGB", (80, 80), color=(75, 139, 190)).save(buf, format="PNG")
+            avatar_file = SimpleUploadedFile("avatar.png", buf.getvalue(), content_type="image/png")
+
+            upload_resp = self.client.post("/portal/settings/", {
+                "action": "update_avatar",
+                "avatar": avatar_file,
+            })
+            self.assertEqual(upload_resp.status_code, 302)
+
+            after_upload = self.client.get("/portal/")
+            self.assertEqual(after_upload.status_code, 200)
+            self.assertContains(after_upload, 'class="pw-avatar-img"')
+            self.assertNotContains(after_upload, '<span class="pw-avatar-initials">CB</span>')
+
+            remove_resp = self.client.post("/portal/settings/", {"action": "remove_avatar"})
+            self.assertEqual(remove_resp.status_code, 302)
+
+            after_remove = self.client.get("/portal/")
+            self.assertEqual(after_remove.status_code, 200)
+            self.assertContains(after_remove, '<span class="pw-avatar-initials">CB</span>')
+
     def test_password_reset_flow(self):
         user = User.objects.create_user("diana", "diana@example.com", "OldPass123!")
         resp = self.client.post("/portal/password-reset/", {"identifier": "diana@example.com"})

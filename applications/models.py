@@ -805,4 +805,57 @@ class OrganizerApplication(models.Model):
         threading.Thread(target=_send_rejection_emails, daemon=True).start()
 
 
+# ─────────────────────────────────────────────
+#  PARTICIPANT PROFILE  (portal avatar)
+# ─────────────────────────────────────────────
+
+PARTICIPANT_AVATAR_MAX_BYTES = 4 * 1024 * 1024  # 4 MB
+PARTICIPANT_AVATAR_ALLOWED_EXTS = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def validate_participant_avatar(file_obj):
+    """Validate newly uploaded participant avatar images (JPG/PNG/WebP, max 4 MB)."""
+    import os
+    from django.core.exceptions import ValidationError
+    from django.core.files.uploadedfile import UploadedFile
+
+    if not file_obj:
+        return
+
+    name = getattr(file_obj, "name", "") or ""
+    ext = os.path.splitext(name)[1].lower()
+    if ext and ext not in PARTICIPANT_AVATAR_ALLOWED_EXTS:
+        raise ValidationError("Please upload a JPG, PNG, or WebP image.")
+
+    raw_file = getattr(file_obj, "file", file_obj)
+    if isinstance(raw_file, UploadedFile) or isinstance(file_obj, UploadedFile):
+        size = getattr(file_obj, "size", 0) or 0
+        if size > PARTICIPANT_AVATAR_MAX_BYTES:
+            raise ValidationError("Profile photo must be 4 MB or smaller.")
+
+
+class ParticipantProfile(models.Model):
+    """Stores portal-specific participant profile data such as an uploaded avatar."""
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="participant_profile",
+    )
+    avatar = models.ImageField(
+        upload_to="participants/avatars/",
+        blank=True,
+        null=True,
+        validators=[validate_participant_avatar],
+        help_text="Profile photo (JPG, PNG, or WebP, max 4 MB).",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Participant Profile"
+        verbose_name_plural = "Participant Profiles"
+
+    def __str__(self):
+        return f"Profile — {self.user.username}"
+
+
 

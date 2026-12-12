@@ -81,6 +81,26 @@ class PortalAuthenticationForm(AuthenticationForm):
         return self.cleaned_data
 
 
+class PortalAvatarForm(forms.Form):
+    """Lets participants upload a profile photo (JPG, PNG, or WebP, max 4 MB)."""
+
+    avatar = forms.ImageField(
+        label="Profile Photo",
+        required=True,
+        widget=forms.FileInput(attrs={
+            "accept": "image/jpeg,image/png,image/webp",
+        }),
+        help_text="JPG, PNG, or WebP up to 4 MB.",
+    )
+
+    def clean_avatar(self):
+        from .models import validate_participant_avatar
+        photo = self.cleaned_data.get("avatar")
+        if photo:
+            validate_participant_avatar(photo)
+        return photo
+
+
 class PortalProfileForm(forms.Form):
     """Lets participants update their portal login username (name & email remain read-only)."""
 

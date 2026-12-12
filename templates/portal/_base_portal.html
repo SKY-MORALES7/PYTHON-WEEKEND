@@ -1,4 +1,6 @@
-{% load static %}
+{% load static portal_tags %}
+{% participant_avatar_url request.user as portal_avatar_url %}
+{% participant_initials request.user as portal_initials %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -20,9 +22,18 @@
       <span class="pw-brand-badge" style="width:32px; height:32px;">PW</span>
       <span class="pw-brand-title" style="font-size:1.1rem;">Participant Portal</span>
     </a>
-    <button type="button" class="pw-mobile-toggle" onclick="document.getElementById('pw-sidebar').classList.toggle('is-open')">
-      Menu
-    </button>
+    <div style="display:flex; align-items:center; gap:.6rem;">
+      <a href="/portal/settings/" aria-label="Account and profile photo" style="text-decoration:none; display:inline-flex;">
+        {% if portal_avatar_url %}
+          <img src="{{ portal_avatar_url }}" alt="{{ request.user.get_full_name|default:request.user.username }}" class="pw-avatar-img" style="width:34px; height:34px; border-color:#ffffff;" />
+        {% else %}
+          <span class="pw-avatar-initials" style="width:34px; height:34px; font-size:.7rem; border-color:#ffffff;">{{ portal_initials }}</span>
+        {% endif %}
+      </a>
+      <button type="button" class="pw-mobile-toggle" onclick="document.getElementById('pw-sidebar').classList.toggle('is-open')">
+        Menu
+      </button>
+    </div>
   </header>
 
   <div class="pw-shell">
@@ -82,6 +93,21 @@
 
     <!-- Main Workspace -->
     <main class="pw-main">
+      <!-- Top-Right Profile Avatar -->
+      <div class="pw-topbar">
+        <a href="/portal/settings/" class="pw-avatar-link" title="Manage profile photo &amp; account">
+          {% if portal_avatar_url %}
+            <img src="{{ portal_avatar_url }}" alt="{{ request.user.get_full_name|default:request.user.username }}" class="pw-avatar-img" />
+          {% else %}
+            <span class="pw-avatar-initials">{{ portal_initials }}</span>
+          {% endif %}
+          <span class="pw-avatar-meta">
+            <span class="pw-avatar-name">{{ request.user.get_full_name|default:request.user.username }}</span>
+            <span class="pw-avatar-handle">@{{ request.user.username }}</span>
+          </span>
+        </a>
+      </div>
+
       {% if messages %}
         {% for m in messages %}
           <div class="pw-alert {% if 'error' in m.tags %}pw-alert-error{% elif 'warning' in m.tags %}pw-alert-warning{% elif 'info' in m.tags %}pw-alert-info{% else %}pw-alert-success{% endif %}">
