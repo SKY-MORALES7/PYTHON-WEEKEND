@@ -461,6 +461,7 @@ class PageContent(models.Model):
         ("home",        "Home"),
         ("about",       "About"),
         ("support",     "Support Us"),
+        ("sponsors",    "Sponsors"),
         ("partners",    "Partners"),
         ("contribute",  "Contribute"),
         ("resources",   "Resources"),

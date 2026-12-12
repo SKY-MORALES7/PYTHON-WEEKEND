@@ -70,3 +70,100 @@ class ContactNotificationTests(TestCase):
         submitter_call = mock_send.call_args_list[0]
         self.assertIn("jane@example.com", submitter_call.kwargs["recipient_list"])
 
+
+@override_settings(ALLOWED_HOSTS=["*"])
+class HomePageRestructureTests(TestCase):
+    def _create_upcoming_events(self, count):
+        from django.utils import timezone
+        from content.models import Event
+
+        events = []
+        for idx in range(count):
+            start = timezone.now() + timezone.timedelta(days=5 + idx)
+            events.append(
+                Event.objects.create(
+                    title=f"Python Weekend City {idx + 1}",
+                    slug=f"pw-city-{idx + 1}",
+                    city=f"City {idx + 1}",
+                    country="Nigeria",
+                    start_date=start,
+                    end_date=start + timezone.timedelta(days=2),
+                    published=True,
+                )
+            )
+        return events
+
+    def test_upcoming_events_no_header_buttons_and_load_more_threshold(self):
+        # 3 upcoming events -> no Load More button, no All events / Past events header buttons
+        self._create_upcoming_events(3)
+        resp3 = self.client.get("/")
+        self.assertEqual(resp3.status_code, 200)
+        self.assertNotContains(resp3, ">All events<")
+        self.assertNotContains(resp3, ">Past events<")
+        self.assertNotContains(resp3, 'id="pw-load-more-events"')
+        self.assertNotContains(resp3, 'data-upcoming-extra="1"')
+
+        # Add 7 more (10 total) -> first 3 visible, 7 hidden, centered Load More shown
+        from django.utils import timezone
+        from content.models import Event
+        for idx in range(3, 10):
+            start = timezone.now() + timezone.timedelta(days=5 + idx)
+            Event.objects.create(
+                title=f"Python Weekend City {idx + 1}",
+                slug=f"pw-city-{idx + 1}",
+                city=f"City {idx + 1}",
+                country="Nigeria",
+                start_date=start,
+                end_date=start + timezone.timedelta(days=2),
+                published=True,
+            )
+
+        resp10 = self.client.get("/")
+        self.assertEqual(resp10.status_code, 200)
+        self.assertContains(resp10, 'id="pw-load-more-events"')
+        self.assertEqual(resp10.content.decode("utf-8").count('data-upcoming-extra="1"'), 7)
+
+    def test_home_section_order_sponsors_threshold_and_partners_separation(self):
+        from sponsors.models import Sponsor
+        from partners.models import Partner
+
+        # 4 sponsors -> View All Sponsors NOT shown
+        for i in range(4):
+            Sponsor.objects.create(name=f"Sponsor {i + 1}", tier="gold", active=True)
+        Partner.objects.create(name="Dedicated Partner Inc", category="global", active=True)
+
+        resp4 = self.client.get("/")
+        self.assertEqual(resp4.status_code, 200)
+        html = resp4.content.decode("utf-8")
+
+        # Coaches showcase removed, but coaches spotlight link remains
+        self.assertNotIn("Python Weekend Coaches", html)
+        self.assertNotIn("View All Coaches", html)
+        self.assertIn("coaches spotlight", html)
+        self.assertIn('href="/coaches/"', html)
+
+        # View All Sponsors hidden at <= 4 sponsors
+        self.assertNotIn("View All Sponsors", html)
+
+        # Partners section shows Partner model (not Sponsor)
+        self.assertIn("Dedicated Partner Inc", html)
+
+        # Exact section ordering on page
+        pos_upcoming = html.index('id="upcoming-events"')
+        pos_sponsors = html.index("Python Weekend Sponsors")
+        pos_support = html.index("Support our work")
+        pos_newsletter = html.index("Stay up to date!")
+        pos_blog = html.index("Latest from our blog")
+        pos_community = html.index("Check out our community!")
+        pos_partners = html.index('id="home-partners"')
+        self.assertTrue(
+            pos_upcoming < pos_sponsors < pos_support < pos_newsletter < pos_blog < pos_community < pos_partners
+        )
+
+        # 5th sponsor -> View All Sponsors now appears
+        Sponsor.objects.create(name="Sponsor 5", tier="silver", active=True)
+        resp5 = self.client.get("/")
+        self.assertEqual(resp5.status_code, 200)
+        self.assertContains(resp5, "View All Sponsors")
+
+

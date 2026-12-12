@@ -505,6 +505,7 @@ class OrganizerApplication(models.Model):
         from tutorials.models import Tutorial
         from coach.models import Coach
         from sponsors.models import Sponsor
+        from partners.models import Partner
         from django.contrib.flatpages.models import FlatPage
 
         logger = logging.getLogger(__name__)
@@ -513,7 +514,7 @@ class OrganizerApplication(models.Model):
         organizer_group, _ = Group.objects.get_or_create(name="Organizers")
         models_to_grant = [
             Coach, FlatPage, BlogPost, BlogSection, Event, EventCoach, EventSponsor, EventPhoto,
-            Tutorial, Sponsor, Form, Question, Answer, EventApplication
+            Tutorial, Sponsor, Partner, Form, Question, Answer, EventApplication
         ]
         perms = []
         for model_cls in models_to_grant:

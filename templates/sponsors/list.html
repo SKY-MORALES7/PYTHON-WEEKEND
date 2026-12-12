@@ -1,8 +1,11 @@
 {% extends "base.html" %}
-{% load static %}
-{% block title %}Sponsors &amp; Partners — Python Weekend{% endblock %}
+{% load static content_tags %}
+{% block title %}Sponsors — Python Weekend{% endblock %}
 
 {% block content %}
+{% get_content "sponsors_hero_badge" as sponsors_hero_badge %}
+{% get_content "sponsors_hero_heading" as sponsors_hero_heading %}
+{% get_content "sponsors_hero_intro" as sponsors_hero_intro %}
 
 <!-- ═══════════════════════════════════════════════════════
      SECTION 1 — HERO
@@ -13,13 +16,13 @@
 
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
     <span class="font-mono text-xs font-bold uppercase tracking-widest text-white bg-shield-blue px-3 py-1.5 border-2 border-shield-navy inline-block mb-4 shadow-brutal-sm">
-      Community Backers &amp; Global Partners
+      {{ sponsors_hero_badge|default:"Corporate & Community Sponsors" }}
     </span>
     <h1 class="font-display font-bold text-4xl sm:text-6xl text-shield-navy uppercase tracking-tight mb-6 leading-none">
-      Empowering Free Tech Education
+      {{ sponsors_hero_heading|default:"Empowering Free Tech Education" }}
     </h1>
     <p class="font-body text-shield-navy text-lg sm:text-xl font-medium leading-relaxed mb-8 max-w-2xl mx-auto">
-      Python Weekend events are 100% free for all participants thanks to our generous sponsors, venue partners, and community contributors.
+      {{ sponsors_hero_intro|default:"Python Weekend events are 100% free for all participants thanks to our generous corporate and community sponsors." }}
     </p>
 
     <div class="flex flex-wrap justify-center gap-5">
@@ -50,7 +53,7 @@
           Tier
         </span>
         <h2 class="font-display font-bold text-2xl sm:text-4xl text-shield-navy uppercase tracking-tight">
-          {{ tier.grouper|capfirst }} Partners &amp; Sponsors
+          {{ tier.grouper|capfirst }} Sponsors
         </h2>
       </div>
 

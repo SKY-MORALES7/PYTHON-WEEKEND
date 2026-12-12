@@ -76,6 +76,7 @@ from content.models import BlogPost, Event
 from tutorials.models import Tutorial
 from coach.models import Coach
 from sponsors.models import Sponsor
+from partners.models import Partner
 
 from subscribers.models import Subscriber
 from newsletter.models import Newsletter
@@ -179,11 +180,6 @@ class HomeView(View):
             total_countries = 1
 
         try:
-            coaches_list = Coach.objects.filter(active=True)[:3]
-        except Exception:
-            coaches_list = []
-
-        try:
             blog_list = BlogPost.objects.filter(published=True).order_by("-published_at")[:3]
         except Exception:
             blog_list = []
@@ -194,21 +190,35 @@ class HomeView(View):
             tutorials_list = []
 
         try:
-            sponsors_list = Sponsor.objects.filter(active=True)
+            sponsors_qs = Sponsor.objects.filter(active=True)
+            sponsors_total = sponsors_qs.count()
+            sponsors_list = list(sponsors_qs[:4])
         except Exception:
+            sponsors_total = 0
             sponsors_list = []
+
+        try:
+            partners_list = list(Partner.objects.filter(active=True))
+            partners_total = len(partners_list)
+        except Exception:
+            partners_list = []
+            partners_total = 0
+
+        upcoming_list = list(upcoming_events)
 
         context = {
             "total_events":          total_events,
             "total_coaches":         total_coaches,
             "total_cities":          total_cities,
             "total_countries":       total_countries,
-            "upcoming_events":       upcoming_events[:6],
-            "upcoming_events_total": upcoming_events.count() if hasattr(upcoming_events, "count") else 0,
-            "coaches":               coaches_list,
+            "upcoming_events":       upcoming_list,
+            "upcoming_events_total": len(upcoming_list),
             "blog_posts":            blog_list,
             "tutorials":             tutorials_list,
             "sponsors":              sponsors_list,
+            "sponsors_total":        sponsors_total,
+            "partners":              partners_list,
+            "partners_total":        partners_total,
         }
         context.update(_footer_context())
         return render(request, self.template_name, context)
@@ -378,14 +388,11 @@ class PartnersView(View):
     template_name = "core/partners.html"
 
     def get(self, request):
-        from django.db.models import Q
         flatpage = FlatPage.objects.filter(url="/partners/").first()
-        all_sponsors = Sponsor.objects.filter(active=True)
-        global_partners = all_sponsors.filter(Q(category="global") | (Q(category="") & Q(tier="platinum")))
-        event_partners = all_sponsors.filter(Q(category="event") | (Q(category="") & Q(tier="gold")))
-        community_partners = all_sponsors.filter(
-            Q(category__in=["community_supporter", "community"]) | (Q(category="") & Q(tier__in=["silver", "community"]))
-        )
+        all_partners = Partner.objects.filter(active=True)
+        global_partners = all_partners.filter(category="global")
+        event_partners = all_partners.filter(category="event")
+        community_partners = all_partners.filter(category="community_supporter")
         context = {
             "flatpage":           flatpage,
             "global_partners":    global_partners,

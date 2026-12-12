@@ -28,6 +28,10 @@
       background-position: center;
     }
   }
+
+  .event-card-overlay[hidden] {
+    display: none !important;
+  }
 </style>
 {% endblock %}
 
@@ -39,8 +43,8 @@
 {% get_content "home_impact_heading" as home_impact_heading %}
 {% get_content "home_bring_pw_heading" as home_bring_pw_heading %}
 {% get_content "home_bring_pw_body" as home_bring_pw_body %}
-{% get_content "home_coaches_heading" as home_coaches_heading %}
-{% get_content "home_coaches_intro" as home_coaches_intro %}
+{% get_content "home_sponsors_heading" as home_sponsors_heading %}
+{% get_content "home_sponsors_intro" as home_sponsors_intro %}
 {% get_content "home_blog_heading" as home_blog_heading %}
 {% get_content "home_support_heading" as home_support_heading %}
 {% get_content "home_support_body" as home_support_body %}
@@ -48,6 +52,8 @@
 {% get_content "home_newsletter_body" as home_newsletter_body %}
 {% get_content "home_community_heading" as home_community_heading %}
 {% get_content "home_community_body" as home_community_body %}
+{% get_content "home_partners_heading" as home_partners_heading %}
+{% get_content "home_partners_badge" as home_partners_badge %}
 
 <!-- ═══════════════════════════════════════════════════════
      SECTION 1 — HERO (Full Background Image with Centered Text on Top)
@@ -195,27 +201,26 @@
 
 
 <!-- ═══════════════════════════════════════════════════════
-     SECTION 4 — UPCOMING EVENTS  (3-col overlay cards)
+     SECTION 4 — UPCOMING EVENTS  (3 initial + centered Load More +6)
      ═══════════════════════════════════════════════════════ -->
-<section class="py-16 bg-white border-b-2 border-shield-navy">
+<section id="upcoming-events" class="py-16 bg-white border-b-2 border-shield-navy">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
     <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
       <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight">
         Upcoming events
       </h2>
-      <div class="flex gap-2">
-        <a href="{% url 'content:event_list' %}" class="btn-hero-outline text-xs py-1.5 px-3">All events</a>
-        <a href="{% url 'content:event_list' %}#past-events" class="btn-hero-outline text-xs py-1.5 px-3">Past events</a>
-      </div>
     </div>
 
     {% if upcoming_events %}
-    <div class="events-grid">
+    <div class="events-grid" id="pw-upcoming-events-grid">
       {% for event in upcoming_events %}
-      <a href="{% url 'content:event_detail' event.slug %}" class="event-card-overlay">
+      <a href="{% url 'content:event_detail' event.slug %}"
+         class="event-card-overlay"
+         {% if forloop.counter > 3 %}hidden data-upcoming-extra="1"{% endif %}>
         <div class="event-card-overlay__bg"
-             style="background-color:#16213E;{% if event.image %}background-image:url('{{ event.image.url }}');{% endif %}">
+             style="background-color:#16213E;{% if event.image and forloop.counter <= 3 %}background-image:url('{{ event.image.url }}');{% endif %}"
+             {% if event.image and forloop.counter > 3 %}data-bg="{{ event.image.url }}"{% endif %}>
         </div>
         <div class="event-card-overlay__gradient"></div>
         <div class="event-card-overlay__text">
@@ -226,10 +231,18 @@
       {% endfor %}
     </div>
 
-    {% if upcoming_events_total > 6 %}
-    <p class="show-all-link">
-      <a href="{% url 'content:event_list' %}">Show all {{ upcoming_events_total }} upcoming events »</a>
-    </p>
+    {% if upcoming_events_total > 3 %}
+    <div class="flex justify-center mt-10" id="pw-load-more-wrap">
+      <button type="button"
+              id="pw-load-more-events"
+              class="btn-brutal-cta group cursor-pointer">
+        <span class="font-display font-bold text-lg sm:text-xl text-shield-navy uppercase tracking-wider">Load More</span>
+        <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
+          <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
+          <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
     {% endif %}
 
     {% else %}
@@ -252,103 +265,77 @@
 
 
 <!-- ═══════════════════════════════════════════════════════
-     SECTION 5 — COACHES SPOTLIGHT  +  LATEST BLOG
+     SECTION 5 — PYTHON WEEKEND SPONSORS  +  SUPPORT OUR WORK
      ═══════════════════════════════════════════════════════ -->
-<section class="py-16 bg-shield-ice/15 border-b-2 border-shield-navy">
+<section id="home-sponsors" class="py-16 bg-shield-ice/15 border-b-2 border-shield-navy">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-10 items-stretch">
 
-      <!-- Left: coaches spotlight -->
+      <!-- Left: Python Weekend Sponsors -->
       <div class="flex flex-col justify-between">
         <div>
           <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-3">
-            {{ home_coaches_heading|default:"Python Weekend Coaches" }}
+            {{ home_sponsors_heading|default:"Python Weekend Sponsors" }}
           </h2>
           <p class="font-body text-shield-navy text-base font-medium mb-6">
-            {{ home_coaches_intro|default:"Each week we try to introduce one amazing coach who uses Python and highlight their work:" }}
+            {{ home_sponsors_intro|default:"Python Weekend workshops are free for all attendees thanks to the generous sponsors supporting our community." }}
           </p>
 
-          {% if coaches %}
+          {% if sponsors %}
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {% for coach in coaches %}
-            <div class="bg-white border-2 border-shield-navy p-6 transition-all text-center shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px]">
-              {% if coach.photo %}
-              <img src="{{ coach.photo.url }}" alt="{{ coach.name }}" class="w-20 h-20 mx-auto mb-4 object-cover border-2 border-shield-navy shadow-brutal-sm" loading="lazy" />
+            {% for sponsor in sponsors %}
+            {% if sponsor.website %}
+            <a href="{{ sponsor.website }}" target="_blank" rel="noopener sponsored" title="{{ sponsor.name }}"
+               class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all flex flex-col items-center justify-center min-h-[120px] text-center group">
+            {% else %}
+            <div title="{{ sponsor.name }}"
+                 class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal flex flex-col items-center justify-center min-h-[120px] text-center group">
+            {% endif %}
+              {% if sponsor.logo %}
+              <img src="{{ sponsor.logo.url }}" alt="{{ sponsor.name }}" class="max-h-14 max-w-full object-contain grayscale group-hover:grayscale-0 transition-all mb-2" loading="lazy" />
               {% else %}
-              <div class="w-20 h-20 mx-auto mb-4 bg-shield-blue border-2 border-shield-navy shadow-brutal-sm flex items-center justify-center text-2xl text-white font-bold font-display uppercase">
-                {{ coach.name|first }}
-              </div>
+              <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider group-hover:text-shield-blue transition-colors">
+                {{ sponsor.name }}
+              </span>
               {% endif %}
-              <h3 class="font-display font-bold text-shield-navy text-xl uppercase tracking-tight">{{ coach.name }}</h3>
-              {% if coach.role %}<p class="text-shield-blue font-mono font-bold text-xs uppercase tracking-wider mb-2">{{ coach.role }}</p>{% endif %}
-              {% if coach.github or coach.linkedIn %}
-              <div class="flex justify-center gap-3 mt-3 font-mono text-xs font-bold uppercase">
-                {% if coach.github %}
-                <a href="{{ coach.github }}" class="text-shield-navy hover:text-shield-blue transition-colors underline" target="_blank" rel="noopener">GitHub</a>
-                {% endif %}
-                {% if coach.linkedIn %}
-                <a href="{{ coach.linkedIn }}" class="text-shield-navy hover:text-shield-blue transition-colors underline" target="_blank" rel="noopener">LinkedIn</a>
-                {% endif %}
-              </div>
+              {% if sponsor.tier %}
+              <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-shield-blue mt-1">{{ sponsor.get_tier_display }}</span>
               {% endif %}
+            {% if sponsor.website %}
+            </a>
+            {% else %}
             </div>
+            {% endif %}
             {% endfor %}
+          </div>
+          {% else %}
+          <div class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal">
+            <p class="font-body text-shield-navy text-sm font-medium mb-4">
+              Interested in sponsoring upcoming Python Weekend workshops? Partner with us to empower new developers.
+            </p>
+            <a href="{% url 'core:contact' %}" class="btn-brutal-cta group">
+              <span class="font-display font-bold text-base text-shield-navy uppercase tracking-wider">Become a Sponsor</span>
+              <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
+                <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
+                <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
+              </svg>
+            </a>
           </div>
           {% endif %}
         </div>
-        <!-- Compact, non-stretching Read all Stories button -->
-        <a href="{% url 'coach:list' %}" class="group inline-flex items-center justify-between gap-5 bg-white border-2.5 border-shield-navy px-6 py-3.5 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all self-start mt-6">
-          <span class="font-display font-bold text-lg text-shield-navy uppercase tracking-wider">View All Coaches</span>
+
+        {% if sponsors_total > 4 %}
+        <a href="{% url 'sponsors:list' %}" class="group inline-flex items-center justify-between gap-5 bg-white border-2.5 border-shield-navy px-6 py-3.5 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all self-start mt-6">
+          <span class="font-display font-bold text-lg text-shield-navy uppercase tracking-wider">View All Sponsors</span>
           <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
             <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
             <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
           </svg>
         </a>
+        {% endif %}
       </div>
 
-      <!-- Right: latest blog -->
-      <div class="flex flex-col justify-between">
-        <div>
-          <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-3">
-            {{ home_blog_heading|default:"Latest from our blog" }}
-          </h2>
-
-          {% if blog_posts %}
-          <div class="space-y-4">
-            {% for post in blog_posts %}
-            <div class="bg-white border-2 border-shield-navy p-6 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all">
-              <a href="{% url 'content:blog_detail' post.slug %}" class="font-display font-bold text-2xl text-shield-navy uppercase tracking-tight hover:text-shield-blue block mb-2">
-                {{ post.title }}
-              </a>
-              <p class="font-body text-shield-navy text-base font-medium leading-relaxed mb-3">
-                {{ post.excerpt|truncatewords:25 }}
-              </p>
-              <a href="{% url 'content:blog_detail' post.slug %}" class="font-mono text-xs font-bold uppercase tracking-widest text-shield-navy hover:text-shield-blue inline-flex items-center gap-1">
-                Read Article
-                <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-              </a>
-            </div>
-            {% endfor %}
-          </div>
-          {% else %}
-          <p class="font-body text-shield-navy font-medium">No blog posts yet. Stay tuned!</p>
-          {% endif %}
-        </div>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-
-<!-- ═══════════════════════════════════════════════════════
-     SECTION 6 — SUPPORT OUR WORK  +  STAY UP TO DATE (Two Separate Cards Next to Each Other)
-     ═══════════════════════════════════════════════════════ -->
-<section class="py-16 bg-white border-b-2 border-shield-navy">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-10 items-stretch">
-
-      <!-- Separate Card 1: Support our work -->
+      <!-- Right: Support our work -->
       <div class="bg-white border-2.5 border-shield-navy p-8 shadow-brutal flex flex-col justify-between">
         <div>
           <span class="font-mono text-xs font-bold uppercase tracking-widest text-white bg-shield-blue px-2.5 py-1 border-2 border-shield-navy inline-block mb-3 shadow-brutal-sm">Sponsorship &amp; Partners</span>
@@ -391,7 +378,19 @@
         </div>
       </div>
 
-      <!-- Separate Card 2: Stay up to date! -->
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION 6 — STAY UP TO DATE  +  LATEST FROM OUR BLOG
+     ═══════════════════════════════════════════════════════ -->
+<section class="py-16 bg-white border-b-2 border-shield-navy">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-10 items-stretch">
+
+      <!-- Left: Stay up to date! -->
       <div class="bg-white border-2.5 border-shield-navy p-8 shadow-brutal flex flex-col justify-between">
         <div>
           <span class="font-mono text-xs font-bold uppercase tracking-widest text-white bg-shield-blue px-2.5 py-1 border-2 border-shield-navy inline-block mb-3 shadow-brutal-sm">Dispatch Newsletter</span>
@@ -433,9 +432,39 @@
         </div>
       </div>
 
+      <!-- Right: Latest from our blog -->
+      <div class="flex flex-col justify-between">
+        <div>
+          <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-3">
+            {{ home_blog_heading|default:"Latest from our blog" }}
+          </h2>
+
+          {% if blog_posts %}
+          <div class="space-y-4">
+            {% for post in blog_posts %}
+            <div class="bg-white border-2 border-shield-navy p-6 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all">
+              <a href="{% url 'content:blog_detail' post.slug %}" class="font-display font-bold text-2xl text-shield-navy uppercase tracking-tight hover:text-shield-blue block mb-2">
+                {{ post.title }}
+              </a>
+              <p class="font-body text-shield-navy text-base font-medium leading-relaxed mb-3">
+                {{ post.excerpt|truncatewords:25 }}
+              </p>
+              <a href="{% url 'content:blog_detail' post.slug %}" class="font-mono text-xs font-bold uppercase tracking-widest text-shield-navy hover:text-shield-blue inline-flex items-center gap-1">
+                Read Article
+                <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+              </a>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="font-body text-shield-navy font-medium">No blog posts yet. Stay tuned!</p>
+          {% endif %}
+        </div>
+      </div>
+
     </div>
 
-    <!-- Separate Card 3: Check Out Our Community -->
+    <!-- Check Out Our Community (Coaches Spotlight link preserved) -->
     <div class="bg-white border-2.5 border-shield-navy p-8 shadow-brutal mt-10">
       <h3 class="font-display font-bold text-2xl sm:text-3xl text-shield-navy uppercase tracking-tight mb-2">
         {{ home_community_heading|default:"Check out our community!" }}
@@ -452,38 +481,57 @@
 
 
 <!-- ═══════════════════════════════════════════════════════
-     SECTION 7 — SPONSORS & PARTNERS
+     SECTION 7 — OUR PARTNERS (Dedicated partners app — above footer)
      ═══════════════════════════════════════════════════════ -->
-<section class="py-16 bg-shield-ice/20 border-b-2 border-shield-navy">
+<section id="home-partners" class="py-16 bg-shield-ice/20 border-b-2 border-shield-navy">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
     <div class="flex flex-col items-center mb-8">
-      <span class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight block mb-3">Community Partners &amp; Sponsors</span>
+      <span class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight block mb-3">{{ home_partners_heading|default:"Our Partners" }}</span>
       <h2 class="font-mono text-xs font-bold uppercase tracking-widest text-shield-navy bg-white px-3 py-1 border-2 border-shield-navy inline-block shadow-brutal-sm">
-        Empowered by Our Partners
+        {{ home_partners_badge|default:"Empowered by Our Partners" }}
       </h2>
     </div>
 
-    {% if sponsors %}
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 items-center justify-center mb-10">
-      {% for sponsor in sponsors %}
-      <a href="{{ sponsor.website|default:'#' }}" target="_blank" rel="noopener" title="{{ sponsor.name }}" class="bg-white border-2.5 border-shield-navy p-4 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all flex items-center justify-center min-h-[90px] group">
-        {% if sponsor.logo %}
-        <img src="{{ sponsor.logo.url }}" alt="{{ sponsor.name }}" class="max-h-12 max-w-full object-contain grayscale group-hover:grayscale-0 transition-all" loading="lazy" />
+    {% if partners %}
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 items-center justify-center mb-8">
+      {% for partner in partners %}
+      {% if partner.website %}
+      <a href="{{ partner.website }}" target="_blank" rel="noopener" title="{{ partner.name }}" class="bg-white border-2.5 border-shield-navy p-4 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all flex items-center justify-center min-h-[90px] group">
+      {% else %}
+      <div title="{{ partner.name }}" class="bg-white border-2.5 border-shield-navy p-4 shadow-brutal flex items-center justify-center min-h-[90px] group">
+      {% endif %}
+        {% if partner.logo %}
+        <img src="{{ partner.logo.url }}" alt="{{ partner.name }}" class="max-h-12 max-w-full object-contain grayscale group-hover:grayscale-0 transition-all" loading="lazy" />
         {% else %}
         <span class="font-display font-bold text-lg text-shield-navy uppercase tracking-wider group-hover:text-shield-blue transition-colors">
-          {{ sponsor.name }}
+          {{ partner.name }}
         </span>
         {% endif %}
+      {% if partner.website %}
       </a>
+      {% else %}
+      </div>
+      {% endif %}
       {% endfor %}
     </div>
+    {% if partners_total > 6 %}
+    <div class="flex justify-center">
+      <a href="{% url 'core:partners' %}" class="btn-brutal-cta group">
+        <span class="font-display font-bold text-lg text-shield-navy uppercase tracking-wider">View All Partners</span>
+        <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
+          <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
+          <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
+        </svg>
+      </a>
+    </div>
+    {% endif %}
     {% else %}
     <div class="bg-white border-2.5 border-shield-navy p-8 shadow-brutal max-w-2xl mx-auto text-center">
       <p class="font-body text-shield-navy text-base font-medium mb-6">
-        Python Weekend events are free for all attendees thanks to our generous sponsors and community partners.
+        Python Weekend partners with organizations and tech communities around the world to expand free Python education.
       </p>
       <a href="{% url 'core:contact' %}" class="btn-brutal-cta group max-w-sm mx-auto">
-        <span class="font-display font-bold text-lg text-shield-navy uppercase tracking-wider">Get in touch to Sponsor</span>
+        <span class="font-display font-bold text-lg text-shield-navy uppercase tracking-wider">Become a Partner</span>
         <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
           <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
           <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
@@ -541,4 +589,37 @@
 </section>
 {% endif %}
 
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    var btn = document.getElementById('pw-load-more-events');
+    var wrap = document.getElementById('pw-load-more-wrap');
+    if (!btn) return;
+
+    var BATCH_SIZE = 6;
+
+    btn.addEventListener('click', function () {
+      var hiddenCards = document.querySelectorAll('#pw-upcoming-events-grid [data-upcoming-extra][hidden]');
+      var toReveal = Math.min(BATCH_SIZE, hiddenCards.length);
+      for (var i = 0; i < toReveal; i++) {
+        var card = hiddenCards[i];
+        var bgEl = card.querySelector('[data-bg]');
+        if (bgEl) {
+          var bgUrl = bgEl.getAttribute('data-bg');
+          if (bgUrl) {
+            bgEl.style.backgroundImage = "url('" + bgUrl + "')";
+          }
+          bgEl.removeAttribute('data-bg');
+        }
+        card.removeAttribute('hidden');
+      }
+
+      if (document.querySelectorAll('#pw-upcoming-events-grid [data-upcoming-extra][hidden]').length === 0) {
+        if (wrap) wrap.style.display = 'none';
+      }
+    });
+  })();
+</script>
 {% endblock %}

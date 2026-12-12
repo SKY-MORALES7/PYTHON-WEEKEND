@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "content",
     "coach",
     "sponsors",
+    "partners",
     "applications",
     "newsletter",
     "subscribers",
