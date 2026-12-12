@@ -316,10 +316,8 @@
           Applications are closed
         </h2>
         <p class="font-body text-shield-navy text-base font-semibold mb-6 mt-2 max-w-lg mx-auto">
-          {% if event.application_deadline and not event.is_upcoming %}
+          {% if not event.is_upcoming %}
             This event has already taken place.
-          {% elif event.application_deadline %}
-            The application deadline for this event was <strong>{{ event.application_deadline|date:"F j, Y" }}</strong>.
           {% else %}
             Applications for this workshop are currently closed.
           {% endif %}
