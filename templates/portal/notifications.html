@@ -1,0 +1,68 @@
+{% extends "portal/_base_portal.html" %}
+{% block title %}Notifications — Participant Portal{% endblock %}
+
+{% block portal_content %}
+<div class="pw-page-head">
+  <div>
+    <span class="pw-tag pw-blue-tag">Updates &amp; Announcements</span>
+    <h1 class="pw-title">Notifications</h1>
+    <p class="pw-subtitle">Important workshop announcements and updates from the Python Weekend team.</p>
+  </div>
+  {% if new_count > 0 %}
+  <span class="pw-tag pw-pending">{{ new_count }} New Update{{ new_count|pluralize }}</span>
+  {% endif %}
+</div>
+
+{% for item in items %}
+{% with notif=item.notification %}
+<article class="pw-card {% if notif.level == 'urgent' %}pw-card-accent-red{% elif notif.level == 'update' or item.is_new %}pw-card-accent-yellow{% else %}pw-card-accent-blue{% endif %}">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:.6rem; margin-bottom:.65rem;">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:.45rem;">
+      {% if item.is_new %}
+      <span class="pw-tag pw-pending">New</span>
+      {% endif %}
+      {% if notif.level == "urgent" %}
+      <span class="pw-tag pw-rejected">Important</span>
+      {% elif notif.level == "update" %}
+      <span class="pw-tag pw-approved">Update</span>
+      {% else %}
+      <span class="pw-tag pw-blue-tag">Info</span>
+      {% endif %}
+      {% if notif.event %}
+      <span class="pw-tag pw-passed">{{ notif.event.title }}</span>
+      {% endif %}
+    </div>
+    <span style="font-family:'Martian Mono',monospace; font-size:.68rem; color:#64748b; font-weight:700;">
+      {{ notif.created_at|date:"M d, Y • g:i A" }}
+    </span>
+  </div>
+
+  <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.45rem; font-weight:800; text-transform:uppercase; margin:0 0 .5rem; color:#16213e;">
+    {{ notif.title }}
+  </h2>
+
+  <div style="color:#334155; font-size:.95rem; line-height:1.65;">
+    {{ notif.message|linebreaks }}
+  </div>
+
+  {% if notif.action_url %}
+  <div style="margin-top:1rem;">
+    <a href="{{ notif.action_url }}" class="pw-btn pw-btn-navy">
+      {{ notif.action_label|default:"Open Link" }} &rarr;
+    </a>
+  </div>
+  {% endif %}
+</article>
+{% endwith %}
+{% empty %}
+<div class="pw-card" style="text-align:center; padding:2.5rem 1.5rem;">
+  <h2 style="margin:0 0 .5rem; font-family:'Barlow Semi Condensed',sans-serif; font-size:1.5rem; font-weight:800; text-transform:uppercase; color:#16213e;">
+    You're All Caught Up
+  </h2>
+  <p style="margin:0 auto 1.25rem; max-width:440px; color:#475569;">
+    There are no new announcements right now. Check back here for workshop updates and schedule alerts.
+  </p>
+  <a href="/portal/" class="pw-btn pw-btn-light">&larr; Back to Home</a>
+</div>
+{% endfor %}
+{% endblock %}

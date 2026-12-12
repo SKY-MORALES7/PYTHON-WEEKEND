@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin
 from django.db import models
-from .models import Form, Question, Answer, OrganizerApplication, EventApplication
+from .models import Form, Question, Answer, OrganizerApplication, EventApplication, PortalNotification
 from content.models import Event
 
 
@@ -595,6 +595,69 @@ class OrganizerApplicationAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return request.user.is_superuser
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.is_superuser:
+            return qs
+        return qs.none()
+
+
+@admin.register(PortalNotification)
+class PortalNotificationAdmin(admin.ModelAdmin):
+    list_display = ("title", "audience", "event", "recipient", "level", "is_active", "read_count", "created_at")
+    list_filter = ("audience", "level", "is_active", "event", "created_at")
+    list_editable = ("is_active",)
+    search_fields = ("title", "message", "event__title", "recipient__username", "recipient__email")
+    readonly_fields = ("created_by", "created_at", "read_count")
+
+    fieldsets = (
+        ("Notification Content", {
+            "fields": ("title", "message", "level", "is_active"),
+        }),
+        ("Audience Targeting", {
+            "fields": ("audience", "event", "recipient"),
+            "description": (
+                "Choose 'All Approved Participants' to broadcast to everyone in the portal, "
+                "'Specific Event Participants' to notify attendees of one workshop, or "
+                "'Specific Participant' for a direct message."
+            ),
+        }),
+        ("Optional Action Button", {
+            "fields": ("action_label", "action_url"),
+            "classes": ("collapse",),
+            "description": "Optionally include a clickable button inside the notification card.",
+        }),
+        ("Audit & Read Stats", {
+            "fields": ("read_count", "created_by", "created_at"),
+        }),
+    )
+
+    @admin.display(description="Reads")
+    def read_count(self, obj):
+        if not obj or not obj.pk:
+            return 0
+        return obj.reads.count()
+
+    def save_model(self, request, obj, form, change):
+        if not obj.created_by_id:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+
+    def has_module_permission(self, request):
+        return bool(request.user and request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        return bool(request.user and request.user.is_superuser)
+
+    def has_change_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_superuser)
+
+    def has_delete_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_superuser)
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)

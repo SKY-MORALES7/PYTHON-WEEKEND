@@ -442,3 +442,73 @@ class ParticipantPortalTests(TestCase):
                 payload2 = json.loads(mock_open2.call_args[0][0].data.decode("utf-8"))
                 self.assertIn("https://python-weekend-project-1.onrender.com/portal/login/", payload2["text"])
                 self.assertIn("Log In to Participant Portal", payload2["html"])
+
+    def test_portal_notifications_targeting_unread_badge_and_superadmin_only(self):
+        from .models import PortalNotification
+
+        other_event = Event.objects.create(
+            title="Python Weekend - Abuja",
+            slug="pw-abuja-notif",
+            published=True,
+            start_date=timezone.now() + timezone.timedelta(days=15),
+            end_date=timezone.now() + timezone.timedelta(days=17),
+        )
+        alice = User.objects.create_user("alice_n", "alice_n@example.com", "StrongPass123!")
+        bob = User.objects.create_user("bob_n", "bob_n@example.com", "StrongPass123!")
+        EventApplication.objects.create(
+            event=self.event, full_name="Alice Lagos", email="alice_n@example.com", status="approved"
+        )
+        EventApplication.objects.create(
+            event=other_event, full_name="Bob Abuja", email="bob_n@example.com", status="approved"
+        )
+
+        # Create notifications for all 3 audiences + 1 inactive
+        PortalNotification.objects.create(
+            title="Global Welcome", message="Welcome everyone!", audience="all", level="info", is_active=True
+        )
+        PortalNotification.objects.create(
+            title="Lagos Venue Update", message="Meet at Gate B.", audience="event", event=self.event, level="urgent", is_active=True
+        )
+        PortalNotification.objects.create(
+            title="Direct Note for Bob", message="Hi Bob!", audience="user", recipient=bob, level="update", is_active=True
+        )
+        PortalNotification.objects.create(
+            title="Hidden Draft", message="Not live", audience="all", is_active=False
+        )
+
+        # Alice should see 2 unread (Global + Lagos), NOT Bob's note or Hidden Draft
+        self.client.login(username="alice_n", password="StrongPass123!")
+        alice_home = self.client.get("/portal/")
+        self.assertEqual(alice_home.status_code, 200)
+        self.assertContains(alice_home, '<span class="pw-bell-badge" id="pw-bell-count">2</span>')
+        self.assertContains(alice_home, '<span class="pw-nav-badge">2</span>')
+
+        # Opening /portal/notifications/ displays items as NEW and auto-marks them read (Option B)
+        alice_inbox = self.client.get("/portal/notifications/")
+        self.assertEqual(alice_inbox.status_code, 200)
+        self.assertContains(alice_inbox, "Global Welcome")
+        self.assertContains(alice_inbox, "Lagos Venue Update")
+        self.assertContains(alice_inbox, "2 New Updates")
+        self.assertNotContains(alice_inbox, "Direct Note for Bob")
+        self.assertNotContains(alice_inbox, "Hidden Draft")
+
+        # Next load for Alice has 0 unread (bell badge gone)
+        alice_home_after = self.client.get("/portal/")
+        self.assertNotContains(alice_home_after, 'id="pw-bell-count"')
+
+        # Bob independently still has 2 unread (Global + Direct Note), NOT Lagos update
+        self.client.login(username="bob_n", password="StrongPass123!")
+        bob_home = self.client.get("/portal/")
+        self.assertContains(bob_home, '<span class="pw-bell-badge" id="pw-bell-count">2</span>')
+        bob_inbox = self.client.get("/portal/notifications/")
+        self.assertContains(bob_inbox, "Global Welcome")
+        self.assertContains(bob_inbox, "Direct Note for Bob")
+        self.assertNotContains(bob_inbox, "Lagos Venue Update")
+
+        # Superadmin-only enforcement in Django Admin
+        org = User.objects.create_user("org_notif", "orgn@example.com", "StrongPass123!", is_staff=True)
+        User.objects.create_superuser("super_notif", "supern@example.com", "StrongPass123!")
+        self.client.login(username="org_notif", password="StrongPass123!")
+        self.assertEqual(self.client.get("/admin/applications/portalnotification/").status_code, 403)
+        self.client.login(username="super_notif", password="StrongPass123!")
+        self.assertEqual(self.client.get("/admin/applications/portalnotification/").status_code, 200)

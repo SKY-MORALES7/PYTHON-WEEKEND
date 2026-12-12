@@ -267,6 +267,10 @@
     border-left: 6px solid #16a34a;
   }
 
+  .pw-card-accent-red {
+    border-left: 6px solid #dc2626;
+  }
+
   .pw-stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -486,12 +490,77 @@
   }
   .pw-schedule-item:last-child { border-bottom: none; }
 
-  /* ── Top-Right Participant Avatar ────────────────────── */
+  /* ── Top-Right Participant Avatar & Notification Bell ── */
   .pw-topbar {
     display: flex;
     justify-content: flex-end;
     align-items: center;
+    gap: 0.75rem;
     margin-bottom: 1rem;
+  }
+
+  .pw-bell-btn {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    color: var(--pw-navy);
+    border: 2px solid var(--pw-navy);
+    box-shadow: 3px 3px 0 var(--pw-navy);
+    text-decoration: none;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+  }
+
+  .pw-bell-btn:hover,
+  .pw-bell-btn.active {
+    background: var(--pw-yellow);
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 var(--pw-navy);
+  }
+
+  .pw-bell-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #ffffff;
+    border: 2px solid var(--pw-navy);
+    font-family: "Martian Mono", monospace;
+    font-size: 0.62rem;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pw-nav-badge {
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #ffffff;
+    border: 1.5px solid #ffffff;
+    font-family: "Martian Mono", monospace;
+    font-size: 0.64rem;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pw-nav-link.active .pw-nav-badge {
+    border-color: var(--pw-navy);
   }
 
   .pw-avatar-link {

@@ -123,6 +123,49 @@ def participant_must_change_password(user):
         return False
 
 
+def get_participant_notifications(user):
+    """Return active PortalNotifications targeted to this participant (newest first)."""
+    from django.db.models import Q
+    from .models import PortalNotification
+
+    if not user or not getattr(user, "is_authenticated", False):
+        return PortalNotification.objects.none()
+
+    try:
+        approved_event_ids = list(
+            get_participant_applications(user)
+            .exclude(event_id__isnull=True)
+            .values_list("event_id", flat=True)
+            .distinct()
+        )
+        audience_q = Q(audience="all") | Q(audience="user", recipient=user)
+        if approved_event_ids:
+            audience_q |= Q(audience="event", event_id__in=approved_event_ids)
+        return (
+            PortalNotification.objects.filter(is_active=True)
+            .filter(audience_q)
+            .select_related("event")
+            .distinct()
+            .order_by("-created_at", "-id")
+        )
+    except Exception:
+        return PortalNotification.objects.none()
+
+
+def get_unread_notification_count(user):
+    """Return count of unread PortalNotifications for this participant."""
+    from .models import PortalNotificationRead
+
+    if not user or not getattr(user, "is_authenticated", False):
+        return 0
+    try:
+        visible_qs = get_participant_notifications(user)
+        read_ids = PortalNotificationRead.objects.filter(user=user).values_list("notification_id", flat=True)
+        return visible_qs.exclude(pk__in=read_ids).count()
+    except Exception:
+        return 0
+
+
 def is_approved_participant(user):
     """Return True only if this user has at least one approved EventApplication."""
     from .models import EventApplication

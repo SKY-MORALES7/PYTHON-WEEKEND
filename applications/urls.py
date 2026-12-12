@@ -17,6 +17,7 @@ urlpatterns = [
     path("portal/applications/<int:pk>/ical/", portal_views.application_ical, name="portal_application_ical"),
     path("portal/resources/", portal_views.resources, name="portal_resources"),
     path("portal/resources/<slug:slug>/", portal_views.resource_detail, name="portal_resource_detail"),
+    path("portal/notifications/", portal_views.notifications_view, name="portal_notifications"),
     path("portal/settings/", portal_views.settings_view, name="portal_settings"),
     path("portal/password/", portal_views.change_password, name="portal_password"),
     path("portal/password-reset/", portal_views.password_reset_request, name="portal_password_reset"),

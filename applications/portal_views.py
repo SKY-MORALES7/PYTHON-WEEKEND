@@ -14,9 +14,10 @@ from django.utils.http import urlsafe_base64_decode
 from core.security import check_rate_limit
 from tutorials.models import Tutorial
 
-from .models import ParticipantProfile
+from .models import ParticipantProfile, PortalNotificationRead
 from .participants import (
     get_participant_applications,
+    get_participant_notifications,
     is_approved_participant,
     send_participant_password_reset_email,
 )
@@ -331,6 +332,41 @@ def resource_detail(request, slug):
         "sections": sections,
         "prev_tutorial": prev_tutorial,
         "next_tutorial": next_tutorial,
+    })
+
+
+@approved_participant_required
+def notifications_view(request):
+    """Show notifications targeted to this participant and automatically mark unread ones as read."""
+    notifications = list(get_participant_notifications(request.user))
+    notif_ids = [n.pk for n in notifications]
+    already_read_ids = set(
+        PortalNotificationRead.objects.filter(
+            user=request.user,
+            notification_id__in=notif_ids,
+        ).values_list("notification_id", flat=True)
+    )
+
+    items = []
+    to_mark_read = []
+    for notif in notifications:
+        is_new = notif.pk not in already_read_ids
+        items.append({
+            "notification": notif,
+            "is_new": is_new,
+        })
+        if is_new:
+            to_mark_read.append(
+                PortalNotificationRead(notification=notif, user=request.user)
+            )
+
+    if to_mark_read:
+        PortalNotificationRead.objects.bulk_create(to_mark_read, ignore_conflicts=True)
+
+    return render(request, "portal/notifications.html", {
+        "active_nav": "notifications",
+        "items": items,
+        "new_count": len(to_mark_read),
     })
 
 

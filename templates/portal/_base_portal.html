@@ -2,6 +2,7 @@
 {% participant_avatar_url request.user as portal_avatar_url %}
 {% participant_initials request.user as portal_initials %}
 {% must_change_password request.user as show_password_change_prompt %}
+{% unread_notification_count request.user as portal_unread_count %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -24,6 +25,15 @@
       <span class="pw-brand-title" style="font-size:1.1rem;">Participant Portal</span>
     </a>
     <div style="display:flex; align-items:center; gap:.6rem;">
+      <a href="/portal/notifications/" aria-label="Notifications" style="position:relative; display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; background:rgba(255,255,255,0.12); border:1.5px solid #ffffff; color:#ffffff; text-decoration:none;">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        {% if portal_unread_count > 0 %}
+        <span class="pw-bell-badge" style="top:-6px; right:-6px; min-width:18px; height:18px; font-size:.58rem;">{% if portal_unread_count > 9 %}9+{% else %}{{ portal_unread_count }}{% endif %}</span>
+        {% endif %}
+      </a>
       <a href="/portal/settings/" aria-label="Account and profile photo" style="text-decoration:none; display:inline-flex;">
         {% if portal_avatar_url %}
           <img src="{{ portal_avatar_url }}" alt="{{ request.user.get_full_name|default:request.user.username }}" class="pw-avatar-img" style="width:34px; height:34px; border-color:#ffffff;" />
@@ -70,6 +80,14 @@
             <span>Learning Hub</span>
             <span>&rarr;</span>
           </a>
+          <a href="/portal/notifications/" class="pw-nav-link {% if active_nav == 'notifications' %}active{% endif %}">
+            <span>Notifications</span>
+            {% if portal_unread_count > 0 %}
+              <span class="pw-nav-badge">{% if portal_unread_count > 9 %}9+{% else %}{{ portal_unread_count }}{% endif %}</span>
+            {% else %}
+              <span>&rarr;</span>
+            {% endif %}
+          </a>
           <a href="/portal/settings/" class="pw-nav-link {% if active_nav == 'settings' %}active{% endif %}">
             <span>Account &amp; Security</span>
             <span>&rarr;</span>
@@ -94,8 +112,21 @@
 
     <!-- Main Workspace -->
     <main class="pw-main">
-      <!-- Top-Right Profile Avatar -->
+      <!-- Top-Right Notification Bell & Profile Avatar -->
       <div class="pw-topbar">
+        <a href="/portal/notifications/"
+           class="pw-bell-btn {% if active_nav == 'notifications' %}active{% endif %}"
+           title="Notifications"
+           aria-label="Notifications{% if portal_unread_count > 0 %} ({{ portal_unread_count }} unread){% endif %}">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          {% if portal_unread_count > 0 %}
+          <span class="pw-bell-badge" id="pw-bell-count">{% if portal_unread_count > 9 %}9+{% else %}{{ portal_unread_count }}{% endif %}</span>
+          {% endif %}
+        </a>
+
         <a href="/portal/settings/" class="pw-avatar-link" title="Manage profile photo &amp; account">
           {% if portal_avatar_url %}
             <img src="{{ portal_avatar_url }}" alt="{{ request.user.get_full_name|default:request.user.username }}" class="pw-avatar-img" />

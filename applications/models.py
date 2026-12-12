@@ -873,4 +873,118 @@ class ParticipantProfile(models.Model):
         return f"Profile — {self.user.username}"
 
 
+# ─────────────────────────────────────────────
+#  PORTAL NOTIFICATIONS  (superadmin-managed)
+# ─────────────────────────────────────────────
+
+class PortalNotification(models.Model):
+    AUDIENCE_CHOICES = [
+        ("all", "All Approved Participants"),
+        ("event", "Specific Event Participants"),
+        ("user", "Specific Participant"),
+    ]
+
+    LEVEL_CHOICES = [
+        ("info", "Info"),
+        ("update", "Update"),
+        ("urgent", "Important"),
+    ]
+
+    title = models.CharField(max_length=200, help_text="Short headline shown in the participant's notification list.")
+    message = models.TextField(help_text="Full announcement or message body.")
+    audience = models.CharField(
+        max_length=20,
+        choices=AUDIENCE_CHOICES,
+        default="all",
+        help_text="Who should see this notification in the Participant Portal.",
+    )
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="portal_notifications",
+        help_text="Required only when Audience is 'Specific Event Participants'.",
+    )
+    recipient = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="direct_portal_notifications",
+        help_text="Required only when Audience is 'Specific Participant'.",
+    )
+    level = models.CharField(
+        max_length=20,
+        choices=LEVEL_CHOICES,
+        default="info",
+        help_text="Controls the visual accent badge on the notification card.",
+    )
+    action_label = models.CharField(
+        max_length=80,
+        blank=True,
+        help_text="Optional button text inside the notification (e.g. 'Open Learning Hub').",
+    )
+    action_url = models.CharField(
+        max_length=300,
+        blank=True,
+        help_text="Optional link path or URL for the action button (e.g. '/portal/resources/').",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Uncheck to hide/archive this notification without deleting it.",
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_portal_notifications",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Portal Notification"
+        verbose_name_plural = "Portal Notifications"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        errors = {}
+        if self.audience == "event" and not self.event_id:
+            errors["event"] = "Please select an event when Audience is 'Specific Event Participants'."
+        if self.audience == "user" and not self.recipient_id:
+            errors["recipient"] = "Please select a participant when Audience is 'Specific Participant'."
+        if self.action_label and not self.action_url:
+            errors["action_url"] = "Please provide an Action URL if you set an Action Label."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"{self.title} ({self.get_audience_display()})"
+
+
+class PortalNotificationRead(models.Model):
+    """Per-user read receipt so each participant has an independent unread badge count."""
+    notification = models.ForeignKey(
+        PortalNotification,
+        on_delete=models.CASCADE,
+        related_name="reads",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="portal_notification_reads",
+    )
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("notification", "user")]
+        verbose_name = "Portal Notification Read"
+        verbose_name_plural = "Portal Notification Reads"
+
+    def __str__(self):
+        return f"{self.user.username} read #{self.notification_id}"
+
+
 
