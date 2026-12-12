@@ -109,19 +109,30 @@ class EventApplication(models.Model):
                 logger.error(f"Failed to provision participant account for {applicant_email}: {e}")
                 p_user, p_password = None, None
             if p_user:
-                pwd_text = p_password if p_password else "(use your existing account password)"
+                if p_password:
+                    pwd_text = p_password
+                    pwd_note_text = (
+                        "This is a temporary password — please change your password after logging in "
+                        "under Account & Security."
+                    )
+                    pwd_html = f'<code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(p_password)}</code>'
+                    pwd_note_html = (
+                        'Log in with your username/email and temporary password to view your event pass and schedule. '
+                        '<strong>For your security, please change your temporary password after signing in</strong> under <strong>Account &amp; Security</strong>.'
+                    )
+                else:
+                    pwd_text = "(use your existing account password)"
+                    pwd_note_text = "Log in with your existing account password to view your event pass and schedule."
+                    pwd_html = '<span style="color: #475569; font-style: italic;">Use your existing account password</span>'
+                    pwd_note_html = (
+                        'Log in with your username/email and existing password to view your event pass, schedule, and workshop details.'
+                    )
                 portal_text = (
                     f"Your Participant Portal:\n"
                     f"- Login URL: {portal_url}\n"
                     f"- Username: {p_user.username}\n"
                     f"- Password: {pwd_text}\n\n"
-                    f"Log in to view your event details and application status. "
-                    f"You can change your password after logging in.\n\n"
-                )
-                pwd_html = (
-                    f'<code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(p_password)}</code>'
-                    if p_password else
-                    '<span style="color: #475569; font-style: italic;">Use your existing account password</span>'
+                    f"{pwd_note_text}\n\n"
                 )
                 portal_html = f"""
               <div style="background-color: #fffbeb; border: 2px solid #16213e; border-left: 5px solid #FFB800; padding: 16px 20px; margin: 18px 0; font-size: 14px; color: #16213e; line-height: 1.6;">
@@ -133,7 +144,7 @@ class EventApplication(models.Model):
                   Log In to Participant Portal &rarr;
                 </a>
               </div>
-              <p style="margin: 0 0 16px 0;">Log in with your username and password to view your event pass, schedule, and workshop details (you can also click <strong>Participant Portal</strong> on the Events page). You can change your password anytime after logging in.</p>"""
+              <p style="margin: 0 0 16px 0;">{pwd_note_html}</p>"""
 
         if status == "approved":
             subject = f"Your application for {event_name} has been approved! 🎉"
@@ -847,6 +858,10 @@ class ParticipantProfile(models.Model):
         null=True,
         validators=[validate_participant_avatar],
         help_text="Profile photo (JPG, PNG, or WebP, max 4 MB).",
+    )
+    must_change_password = models.BooleanField(
+        default=False,
+        help_text="True while the participant is still using their auto-generated default password.",
     )
     updated_at = models.DateTimeField(auto_now=True)
 

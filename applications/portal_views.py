@@ -376,6 +376,9 @@ def settings_view(request):
             password_form = PortalPasswordChangeForm(request.user, request.POST)
             if password_form.is_valid():
                 user = password_form.save()
+                ParticipantProfile.objects.filter(user=user, must_change_password=True).update(
+                    must_change_password=False
+                )
                 update_session_auth_hash(request, user)
                 messages.success(request, "Your password has been updated successfully.")
                 return redirect("/portal/settings/")
@@ -393,6 +396,9 @@ def change_password(request):
     form = PortalPasswordChangeForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
+        ParticipantProfile.objects.filter(user=user, must_change_password=True).update(
+            must_change_password=False
+        )
         update_session_auth_hash(request, user)
         messages.success(request, "Your password has been updated.")
         return redirect("/portal/")
@@ -449,7 +455,10 @@ def password_reset_confirm(request, uidb64, token):
     form = PortalSetPasswordForm(user, request.POST or None) if validlink else None
 
     if validlink and request.method == "POST" and form.is_valid():
-        form.save()
+        saved_user = form.save()
+        ParticipantProfile.objects.filter(user=saved_user, must_change_password=True).update(
+            must_change_password=False
+        )
         messages.success(request, "Your password has been reset. You can now log in with your new password.")
         return redirect("/portal/login/")
 

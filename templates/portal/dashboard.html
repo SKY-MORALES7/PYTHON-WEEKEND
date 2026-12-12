@@ -14,18 +14,6 @@
   </div>
 </div>
 
-{% if not request.user.is_staff %}
-<div class="pw-card pw-card-accent-yellow" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
-  <div>
-    <div class="pw-label" style="color:#92400e;">Account Tip</div>
-    <p style="margin:.2rem 0 0; font-weight:700; font-size:.95rem;">
-      First time signing in? You can update your temporary password anytime from Account &amp; Security.
-    </p>
-  </div>
-  <a href="/portal/settings/" class="pw-btn pw-btn-navy">Manage Password &rarr;</a>
-</div>
-{% endif %}
-
 {% for item in items %}
 <div class="pw-card {% if item.app.status == 'approved' %}pw-card-accent-green{% elif item.app.status == 'pending' %}pw-card-accent-yellow{% else %}pw-card-accent-blue{% endif %}">
   <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:.75rem;">

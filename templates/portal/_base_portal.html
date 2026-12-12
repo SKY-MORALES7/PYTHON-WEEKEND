@@ -1,6 +1,7 @@
 {% load static portal_tags %}
 {% participant_avatar_url request.user as portal_avatar_url %}
 {% participant_initials request.user as portal_initials %}
+{% must_change_password request.user as show_password_change_prompt %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -107,6 +108,20 @@
           </span>
         </a>
       </div>
+
+      {% if show_password_change_prompt %}
+      <div class="pw-card pw-card-accent-yellow" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; padding:1.1rem 1.35rem; margin-bottom:1.25rem;">
+        <div>
+          <div class="pw-label" style="color:#92400e;">Security Reminder</div>
+          <p style="margin:.2rem 0 0; font-weight:700; font-size:.94rem; color:#16213e;">
+            You are still using your temporary default password. Please change your password to keep your account secure.
+          </p>
+        </div>
+        {% if active_nav != 'settings' %}
+        <a href="/portal/settings/#change-password" class="pw-btn pw-btn-navy">Change Password &rarr;</a>
+        {% endif %}
+      </div>
+      {% endif %}
 
       {% if messages %}
         {% for m in messages %}

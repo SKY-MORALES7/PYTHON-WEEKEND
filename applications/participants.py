@@ -71,6 +71,11 @@ def provision_participant_account(application):
         is_superuser=False,
     )
     user.groups.add(participants_group)
+    from .models import ParticipantProfile
+    ParticipantProfile.objects.update_or_create(
+        user=user,
+        defaults={"must_change_password": True},
+    )
     return user, password, True
 
 
@@ -106,6 +111,16 @@ def get_participant_avatar_url(user):
     except Exception:
         return None
     return None
+
+
+def participant_must_change_password(user):
+    """Return True if the participant is still on their auto-generated temporary password."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    try:
+        return bool(user.participant_profile.must_change_password)
+    except Exception:
+        return False
 
 
 def is_approved_participant(user):

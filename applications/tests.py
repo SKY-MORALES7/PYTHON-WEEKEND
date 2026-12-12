@@ -86,6 +86,8 @@ class ParticipantPortalTests(TestCase):
         approval_body = mail.outbox[1].body
         self.assertIn(user.username, approval_body)
         self.assertIn("/portal/login/", approval_body)
+        self.assertIn("temporary password", approval_body)
+        self.assertTrue(user.participant_profile.must_change_password)
 
         password = [l for l in approval_body.splitlines() if l.startswith("- Password:")][0].split(": ", 1)[1]
         # Wrong password fails with updated message
@@ -121,6 +123,7 @@ class ParticipantPortalTests(TestCase):
         # Dashboard and detail page show pass, schedule, and calendar export
         dash = self.client.get("/portal/")
         self.assertEqual(dash.status_code, 200)
+        self.assertContains(dash, "You are still using your temporary default password")
         self.assertContains(dash, "Python Weekend - Lagos")
         self.assertContains(dash, "Approved")
         self.assertContains(dash, "Attendee Pass")
@@ -187,6 +190,19 @@ class ParticipantPortalTests(TestCase):
         self.assertContains(tut_page, "Your First Tag")
         self.assertContains(tut_page, "Hello Python Weekend")
         self.assertContains(tut_page, "&larr; Back</a>")
+
+        # Changing password clears must_change_password and hides the reminder banner
+        pw_change = self.client.post("/portal/settings/", {
+            "action": "change_password",
+            "old_password": password,
+            "new_password1": "GracePersonalPass99!",
+            "new_password2": "GracePersonalPass99!",
+        })
+        self.assertEqual(pw_change.status_code, 302)
+        user.participant_profile.refresh_from_db()
+        self.assertFalse(user.participant_profile.must_change_password)
+        dash_after = self.client.get("/portal/")
+        self.assertNotContains(dash_after, "You are still using your temporary default password")
 
     def test_approval_creates_account_and_emails_credentials(self):
         self._approve()
