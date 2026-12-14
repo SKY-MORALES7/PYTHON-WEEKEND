@@ -100,11 +100,11 @@ def compute_js_proof(form_ts):
     return raw[:16][::-1]
 
 
-def validate_newsletter_bot_checks(request, min_seconds=3.0):
+def validate_newsletter_bot_checks(request, min_seconds=1.0, max_age=86400):
     """
     Layered anti-bot verification for public newsletter subscription endpoints:
       1. Both hidden decoy inputs ('website' and 'company_url') must be present in POST and empty.
-      2. Signed 'form_ts' timestamp must be valid and at least `min_seconds` old.
+      2. Signed 'form_ts' timestamp must be valid and at least `min_seconds` old (up to 24h).
       3. Browser-computed 'js_token' must match the signed 'form_ts' challenge.
     Returns True if the submission passes all checks, False if flagged as a bot.
     """
@@ -119,7 +119,7 @@ def validate_newsletter_bot_checks(request, min_seconds=3.0):
         return False
 
     # 2. Signed timestamp speed-trap
-    if not validate_form_timestamp(request, "form_ts", min_seconds=min_seconds):
+    if not validate_form_timestamp(request, "form_ts", min_seconds=min_seconds, max_age=max_age):
         return False
 
     # 3. Lightweight JS execution proof (blocks non-JS HTTP scrapers & list-bomb scripts)

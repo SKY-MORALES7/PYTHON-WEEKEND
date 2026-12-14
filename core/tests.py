@@ -276,14 +276,22 @@ class NewsletterAntiBotTests(TestCase):
         mock_welcome.assert_not_called()
 
     @patch("core.views.send_newsletter_welcome")
-    def test_blocks_sub_3_second_speed_trap(self, mock_welcome):
+    def test_blocks_sub_1_second_speed_trap_but_allows_fast_paste(self, mock_welcome):
         from subscribers.models import Subscriber
 
-        payload = self._aged_payload(email="fastbot@example.com", age_seconds=0.4)
-        resp = self.client.post("/newsletter/", payload)
+        # Sub-1-second automated POST is blocked
+        fast_bot = self._aged_payload(email="fastbot@example.com", age_seconds=0.3)
+        resp = self.client.post("/newsletter/", fast_bot)
         self.assertEqual(resp.status_code, 302)
         self.assertFalse(Subscriber.objects.filter(email="fastbot@example.com").exists())
         mock_welcome.assert_not_called()
+
+        # Fast human copy-paste / autofill (~1.5s) succeeds
+        fast_human = self._aged_payload(email="fasthuman@example.com", age_seconds=1.5)
+        resp2 = self.client.post("/newsletter/", fast_human)
+        self.assertEqual(resp2.status_code, 302)
+        self.assertTrue(Subscriber.objects.filter(email="fasthuman@example.com", is_active=True).exists())
+        mock_welcome.assert_called_once()
 
     @patch("core.views.send_newsletter_welcome")
     def test_blocks_missing_or_wrong_js_token(self, mock_welcome):
@@ -333,6 +341,121 @@ class NewsletterAntiBotTests(TestCase):
         sub.refresh_from_db()
         self.assertTrue(sub.is_active)
         mock_welcome.assert_called_once()
+
+
+@override_settings(ALLOWED_HOSTS=["*"])
+class WebsiteMenusAndContentLiveUpdateTests(TestCase):
+    def test_deactivating_menu_item_immediately_hides_it_on_frontend(self):
+        from content.models import WebsiteMenuItem
+
+        item = WebsiteMenuItem.objects.create(
+            label="Test Partners Footer Link",
+            url="/partners/",
+            position="footer",
+            footer_column="Support Us",
+            order=4,
+            is_active=True,
+        )
+        resp1 = self.client.get("/")
+        self.assertEqual(resp1.status_code, 200)
+        self.assertContains(resp1, "Test Partners Footer Link")
+
+        # Update directly in DB (simulating another Gunicorn worker saving in Admin)
+        WebsiteMenuItem.objects.filter(pk=item.pk).update(is_active=False)
+
+        resp2 = self.client.get("/")
+        self.assertEqual(resp2.status_code, 200)
+        self.assertNotContains(resp2, "Test Partners Footer Link")
+
+    def test_about_page_renders_what_we_do_pagecontent_and_updates_immediately(self):
+        from content.models import PageContent
+
+        PageContent.objects.update_or_create(
+            key="about_what_we_do_heading",
+            defaults={"page": "about", "label": "What We Do Heading", "value": "Initial About Heading"},
+        )
+        PageContent.objects.update_or_create(
+            key="about_what_we_do_body",
+            defaults={"page": "about", "label": "What We Do Body", "value": "Initial About Body Copy"},
+        )
+        resp1 = self.client.get("/about/")
+        self.assertEqual(resp1.status_code, 200)
+        self.assertContains(resp1, "Initial About Heading")
+        self.assertContains(resp1, "Initial About Body Copy")
+
+        PageContent.objects.filter(key="about_what_we_do_heading").update(value="Updated About Heading")
+        resp2 = self.client.get("/about/")
+        self.assertEqual(resp2.status_code, 200)
+        self.assertContains(resp2, "Updated About Heading")
+
+
+@override_settings(ALLOWED_HOSTS=["*"])
+class GroupedQuestionsAndAnswersAdminTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        from django.utils import timezone
+        from content.models import Event
+        from applications.models import Form, Question, EventApplication, Answer
+
+        self.superuser = User.objects.create_superuser(
+            username="qa_super", email="qa_super@example.com", password="Password123!"
+        )
+        now = timezone.now()
+        self.event = Event.objects.create(
+            title="Python Weekend Lagos",
+            slug="pw-lagos-qa",
+            city="Lagos",
+            country="Nigeria",
+            start_date=now + timezone.timedelta(days=15),
+            end_date=now + timezone.timedelta(days=17),
+            published=True,
+        )
+        self.form = Form.objects.create(event=self.event, text_header="Apply for Lagos", is_open=True)
+        self.q_custom = Question.objects.create(
+            form=self.form, title="Why join Lagos?", question_type="text", is_required=True, order=3
+        )
+        self.app = EventApplication.objects.create(
+            event=self.event, form=self.form, full_name="Ada Lovelace", email="ada@example.com", status="pending"
+        )
+        self.ans = Answer.objects.create(
+            application=self.app, question=self.q_custom, applicant_email="ada@example.com", answer="I love Python!"
+        )
+
+    def test_questions_admin_grouped_drilldown_and_flat_views(self):
+        self.client.force_login(self.superuser)
+
+        grouped = self.client.get("/admin/applications/question/")
+        self.assertEqual(grouped.status_code, 200)
+        self.assertContains(grouped, "Python Weekend Lagos")
+        self.assertContains(grouped, "View Questions")
+
+        drilled = self.client.get(f"/admin/applications/question/?form__event__id__exact={self.event.id}")
+        self.assertEqual(drilled.status_code, 200)
+        self.assertContains(drilled, "Event Application Questions")
+        self.assertContains(drilled, "Why join Lagos?")
+
+        flat = self.client.get("/admin/applications/question/?all=1")
+        self.assertEqual(flat.status_code, 200)
+        self.assertContains(flat, "Why join Lagos?")
+
+    def test_answers_admin_grouped_drilldown_and_flat_views(self):
+        self.client.force_login(self.superuser)
+
+        grouped = self.client.get("/admin/applications/answer/")
+        self.assertEqual(grouped.status_code, 200)
+        self.assertContains(grouped, "Python Weekend Lagos")
+        self.assertContains(grouped, "View Answers")
+
+        drilled = self.client.get(f"/admin/applications/answer/?question__form__event__id__exact={self.event.id}")
+        self.assertEqual(drilled.status_code, 200)
+        self.assertContains(drilled, "Submitted Application Answers")
+        self.assertContains(drilled, "I love Python!")
+        self.assertContains(drilled, "Ada Lovelace")
+
+        flat = self.client.get("/admin/applications/answer/?all=1")
+        self.assertEqual(flat.status_code, 200)
+        self.assertContains(flat, "I love Python!")
+
 
 
 

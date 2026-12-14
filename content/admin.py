@@ -500,13 +500,13 @@ class ChildMenuItemInline(admin.TabularInline):
 @admin.register(WebsiteMenuItem)
 class WebsiteMenuItemAdmin(admin.ModelAdmin):
     list_display  = [
-        "indented_label", "position_badge", "url",
-        "footer_column", "order", "is_active",
+        "indented_label", "position_badge", "parent_or_column", "url",
+        "order", "is_active",
     ]
     list_editable = ["order", "is_active"]
-    list_filter   = ["position", "is_active"]
-    search_fields = ["label", "url", "footer_column"]
-    ordering      = ["position", "order", "label"]
+    list_filter   = ["position", "is_active", "footer_column"]
+    search_fields = ["label", "url", "footer_column", "parent__label"]
+    ordering      = ["position", "footer_column", "order", "label"]
     inlines       = [ChildMenuItemInline]
 
     fieldsets = (
@@ -561,6 +561,12 @@ class WebsiteMenuItemAdmin(admin.ModelAdmin):
     position_badge.short_description = "Position"
     position_badge.admin_order_field = "position"
 
+    def parent_or_column(self, obj):
+        if obj.position == "header":
+            return obj.parent.label if obj.parent else "Top-level nav"
+        return obj.footer_column or "—"
+    parent_or_column.short_description = "Group / Column"
+
     def changelist_view(self, request, extra_context=None):
         extra_context = extra_context or {}
         from .models import FooterConfig
@@ -568,17 +574,26 @@ class WebsiteMenuItemAdmin(admin.ModelAdmin):
         extra_context['footer_config_url'] = reverse("admin:content_footerconfig_change", args=[cfg.pk])
         return super().changelist_view(request, extra_context=extra_context)
 
-    def save_model(self, request, obj, form, change):
-        super().save_model(request, obj, form, change)
+    def _clear_menu_cache(self):
         from django.core.cache import cache
         cache.delete("site_menu_header")
         cache.delete("site_menu_footer")
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        self._clear_menu_cache()
+
+    def save_formset(self, request, form, formset, change):
+        super().save_formset(request, form, formset, change)
+        self._clear_menu_cache()
+
     def delete_model(self, request, obj):
-        position = obj.position
         super().delete_model(request, obj)
-        from django.core.cache import cache
-        cache.delete(f"site_menu_{position}")
+        self._clear_menu_cache()
+
+    def delete_queryset(self, request, queryset):
+        super().delete_queryset(request, queryset)
+        self._clear_menu_cache()
 
 
 # ─────────────────────────────────────────────

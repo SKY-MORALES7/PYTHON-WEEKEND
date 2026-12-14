@@ -356,8 +356,8 @@ class SubscribeView(View):
         referer = request.META.get("HTTP_REFERER")
         redirect_target = referer if referer else "core:home"
 
-        # 1. Layered anti-bot checks (strict honeypots + 3s signed timestamp + JS proof)
-        if not validate_newsletter_bot_checks(request, min_seconds=3.0):
+        # 1. Layered anti-bot checks (strict honeypots + 1s signed timestamp + JS proof)
+        if not validate_newsletter_bot_checks(request, min_seconds=1.0, max_age=86400):
             # Silent drop: return neutral redirect without saving or sending email
             messages.success(request, "Thanks for subscribing!")
             return redirect(redirect_target)
@@ -507,8 +507,8 @@ class NewsletterView(View):
     template_name = "core/newsletter.html"
 
     def post(self, request):
-        # 1. Layered anti-bot checks (strict honeypots + 3s signed timestamp + JS proof)
-        if not validate_newsletter_bot_checks(request, min_seconds=3.0):
+        # 1. Layered anti-bot checks (strict honeypots + 1s signed timestamp + JS proof)
+        if not validate_newsletter_bot_checks(request, min_seconds=1.0, max_age=86400):
             messages.success(request, "You're subscribed! Welcome to the Python Weekend Dispatch.")
             return redirect("core:newsletter")
 

@@ -94,21 +94,22 @@ def parse_faqs(text):
 
 # ─── helpers ─────────────────────────────────────────────────────────────────
 
-def _get_content_map():
+def _get_content_map(request=None):
     """
-    Return a dict of {key: value} for all PageContent rows, cached for 5 min.
-    Cache is invalidated whenever a PageContent row is saved (via the admin
-    save hook in admin.py).
+    Return a dict of {key: value} for all PageContent rows.
+    Memoized per HTTP request (instead of cross-request LocMemCache) so edits
+    in Admin take effect immediately across all Gunicorn workers while still
+    executing at most 1 query per request.
     """
-    cached = cache.get("site_page_content_map")
-    if cached is not None:
-        return cached
+    if request is not None and hasattr(request, "_pw_page_content_map"):
+        return request._pw_page_content_map
     try:
         from content.models import PageContent
         mapping = {row.key: row.value for row in PageContent.objects.all()}
     except Exception:
         mapping = {}
-    cache.set("site_page_content_map", mapping, 300)  # 5 minutes
+    if request is not None:
+        request._pw_page_content_map = mapping
     return mapping
 
 
@@ -169,16 +170,16 @@ def _seed_header_menu_items_to_db():
         pass
 
 
-def _get_menu_items(position):
+def _get_menu_items(position, request=None):
     """
     Return top-level active menu items for `position`, each with its active
     children pre-loaded as a list attached to `.child_items`.
-    Cached per position for 5 minutes.
+    Memoized per HTTP request so toggling items active/inactive in Admin
+    updates immediately across all Gunicorn workers.
     """
-    cache_key = f"site_menu_{position}"
-    cached = cache.get(cache_key)
-    if cached is not None:
-        return cached
+    req_attr = f"_pw_menu_{position}"
+    if request is not None and hasattr(request, req_attr):
+        return getattr(request, req_attr)
 
     try:
         from content.models import WebsiteMenuItem
@@ -189,7 +190,7 @@ def _get_menu_items(position):
                 is_active=True,
             ).order_by("order", "label")
         )
-        if not top_level and position == "header":
+        if not top_level and position == "header" and not WebsiteMenuItem.objects.filter(position="header").exists():
             _seed_header_menu_items_to_db()
             top_level = list(
                 WebsiteMenuItem.objects.filter(
@@ -218,70 +219,66 @@ def _get_menu_items(position):
         result = []
 
     if not result and position == "header":
-        result = _get_default_header_menu()
+        try:
+            from content.models import WebsiteMenuItem
+            if not WebsiteMenuItem.objects.filter(position="header").exists():
+                result = _get_default_header_menu()
+        except Exception:
+            result = _get_default_header_menu()
 
-    try:
-        cache.set(cache_key, result, 300)
-    except Exception:
-        pass
+    if request is not None:
+        setattr(request, req_attr, result)
     return result
 
 
-def _get_footer_config():
-    """Return the FooterConfig singleton (or None) with 5-min caching."""
-    cached = cache.get("site_footer_config")
-    if cached is not None:
-        return cached
+def _get_footer_config(request=None):
+    """Return the FooterConfig singleton (or None), memoized per HTTP request."""
+    if request is not None and hasattr(request, "_pw_footer_config"):
+        return request._pw_footer_config
     try:
         from content.models import FooterConfig
         cfg = FooterConfig.objects.first()
     except Exception:
         cfg = None
-    cache.set("site_footer_config", cfg, 300)
+    if request is not None:
+        request._pw_footer_config = cfg
     return cfg
 
 
 # ─── template tags ────────────────────────────────────────────────────────────
 
-@register.simple_tag
-def get_content(key):
+@register.simple_tag(takes_context=True)
+def get_content(context, key):
     """
     Return the PageContent value for the given key.
     If the key doesn't exist, return empty string.
     """
     from django.utils import timezone
-    mapping = _get_content_map()
+    request = context.get("request") if context else None
+    mapping = _get_content_map(request=request)
     val = mapping.get(key, "")
     if isinstance(val, str) and "{year}" in val:
         return val.replace("{year}", str(timezone.now().year))
     return val
 
 
-@register.simple_tag
-def get_menu(position):
+@register.simple_tag(takes_context=True)
+def get_menu(context, position):
     """
     Fetch top-level active menu items for a position ("header" or "footer").
     Each item has a `.child_items` list of its active children.
-
-    Usage:
-        {% get_menu "header" as header_menu %}
-        {% for item in header_menu %}
-          {{ item.label }} — children: {% for c in item.child_items %}{{ c.label }}{% endfor %}
-        {% endfor %}
     """
-    return _get_menu_items(position)
+    request = context.get("request") if context else None
+    return _get_menu_items(position, request=request)
 
 
-@register.simple_tag
-def get_footer_config():
+@register.simple_tag(takes_context=True)
+def get_footer_config(context):
     """
     Fetch the FooterConfig singleton.
-
-    Usage:
-        {% get_footer_config as footer_cfg %}
-        {{ footer_cfg.tagline }}
     """
-    return _get_footer_config()
+    request = context.get("request") if context else None
+    return _get_footer_config(request=request)
 
 
 @register.simple_tag

@@ -394,25 +394,102 @@ class FormAdmin(admin.ModelAdmin):
 
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):
-    list_display = ("title", "form", "question_type", "is_required", "order")
-    list_filter = ("question_type", "is_required")
-    search_fields = ("title",)
+    change_list_template = "admin/applications/question/change_list.html"
+    list_display = ("order", "title", "question_type", "is_required", "event_name", "form")
+    list_display_links = ("title",)
+    list_editable = ("order", "is_required")
+    list_filter = ("form__event", "question_type", "is_required")
+    search_fields = ("title", "form__event__title", "form__text_header")
+    ordering = ("form__event", "order", "id")
+
+    @admin.display(description="Event", ordering="form__event__title")
+    def event_name(self, obj):
+        return obj.form.event.title if obj.form and obj.form.event else "—"
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "form" and not request.user.is_superuser:
             from django.db.models import Q
-            from applications.models import Form
             kwargs["queryset"] = Form.objects.filter(
                 Q(event__owner=request.user) | Q(event__co_organizers=request.user)
             ).distinct()
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def get_queryset(self, request):
-        qs = super().get_queryset(request)
+        qs = super().get_queryset(request).select_related("form", "form__event")
         if request.user.is_superuser:
             return qs
         from django.db.models import Q
         return qs.filter(Q(form__event__owner=request.user) | Q(form__event__co_organizers=request.user)).distinct()
+
+    def changelist_view(self, request, extra_context=None):
+        extra_context = extra_context or {}
+        from django.db.models import Q
+
+        base_qs = self.get_queryset(request)
+        now = timezone.now()
+
+        event_id = request.GET.get("form__event__id__exact") or request.GET.get("form__event__id")
+        current_event = None
+        if event_id:
+            try:
+                current_event = Event.objects.get(pk=int(event_id))
+            except (Event.DoesNotExist, ValueError):
+                pass
+
+        extra_context["current_event"] = current_event
+        has_active_query = any(k for k in request.GET.keys() if k not in ("e",))
+
+        if current_event:
+            ev_qs = base_qs.filter(form__event=current_event)
+            ev_form = Form.objects.filter(event=current_event).order_by("-created_at").first()
+            extra_context["current_event_form"] = ev_form
+            extra_context["current_event_total"] = ev_qs.count()
+            extra_context["current_event_required"] = ev_qs.filter(is_required=True).count()
+            extra_context["current_event_optional"] = ev_qs.filter(is_required=False).count()
+            if current_event.end_date:
+                extra_context["current_event_is_passed"] = current_event.end_date < now
+            elif current_event.start_date:
+                extra_context["current_event_is_passed"] = current_event.start_date < now
+            else:
+                extra_context["current_event_is_passed"] = False
+            extra_context["is_grouped_view"] = False
+        elif not has_active_query:
+            if request.user.is_superuser:
+                accessible_events = Event.objects.all().order_by("-id")
+            else:
+                accessible_events = Event.objects.filter(
+                    Q(owner=request.user) | Q(co_organizers=request.user)
+                ).distinct().order_by("-id")
+
+            grouped_events = []
+            for ev in accessible_events:
+                ev_questions = list(base_qs.filter(form__event=ev).order_by("order", "id"))
+                ev_form = Form.objects.filter(event=ev).order_by("-created_at").first()
+                if ev.end_date:
+                    ev_passed = ev.end_date < now
+                elif ev.start_date:
+                    ev_passed = ev.start_date < now
+                else:
+                    ev_passed = False
+
+                req_count = sum(1 for q in ev_questions if q.is_required)
+                opt_count = len(ev_questions) - req_count
+                grouped_events.append({
+                    "event": ev,
+                    "form": ev_form,
+                    "is_passed": ev_passed,
+                    "total_questions": len(ev_questions),
+                    "required_count": req_count,
+                    "optional_count": opt_count,
+                    "questions": ev_questions,
+                })
+
+            extra_context["grouped_events"] = grouped_events
+            extra_context["is_grouped_view"] = True
+        else:
+            extra_context["is_grouped_view"] = False
+
+        return super().changelist_view(request, extra_context=extra_context)
 
 
 # ─────────────────────────────────────────────
@@ -421,17 +498,131 @@ class QuestionAdmin(admin.ModelAdmin):
 
 @admin.register(Answer)
 class AnswerAdmin(admin.ModelAdmin):
-    list_display = ("question", "applicant_email", "submitted_at")
-    list_filter = ("submitted_at",)
-    search_fields = ("applicant_email", "answer")
+    change_list_template = "admin/applications/answer/change_list.html"
+    list_display = ("applicant_display", "question_title", "answer_preview", "event_name", "submitted_at")
+    list_display_links = ("applicant_display", "question_title")
+    list_filter = ("question__form__event", "question", "submitted_at")
+    search_fields = ("applicant_email", "answer", "question__title", "question__form__event__title", "application__full_name")
     readonly_fields = ("submitted_at",)
+    ordering = ("-submitted_at", "applicant_email", "question__order")
+
+    @admin.display(description="Applicant", ordering="applicant_email")
+    def applicant_display(self, obj):
+        name = obj.application.full_name if obj.application and obj.application.full_name else ""
+        if name:
+            return format_html(
+                '<strong>{}</strong><br><span style="color:#64748b;font-size:12px;">{}</span>',
+                name,
+                obj.applicant_email,
+            )
+        return obj.applicant_email
+
+    @admin.display(description="Question", ordering="question__title")
+    def question_title(self, obj):
+        return obj.question.title if obj.question else "—"
+
+    @admin.display(description="Answer")
+    def answer_preview(self, obj):
+        text = (obj.answer or "").strip()
+        if not text:
+            return format_html('<span style="color:#94a3b8;font-style:italic;">(empty)</span>')
+        if len(text) > 90:
+            return f"{text[:90]}…"
+        return text
+
+    @admin.display(description="Event", ordering="question__form__event__title")
+    def event_name(self, obj):
+        if obj.question and obj.question.form and obj.question.form.event:
+            return obj.question.form.event.title
+        if obj.application and obj.application.event:
+            return obj.application.event.title
+        return "—"
 
     def get_queryset(self, request):
-        qs = super().get_queryset(request)
+        qs = super().get_queryset(request).select_related(
+            "question", "question__form", "question__form__event", "application", "application__event"
+        )
         if request.user.is_superuser:
             return qs
         from django.db.models import Q
         return qs.filter(Q(question__form__event__owner=request.user) | Q(question__form__event__co_organizers=request.user)).distinct()
+
+    def changelist_view(self, request, extra_context=None):
+        extra_context = extra_context or {}
+        from django.db.models import Q
+
+        base_qs = self.get_queryset(request)
+        now = timezone.now()
+
+        event_id = request.GET.get("question__form__event__id__exact") or request.GET.get("question__form__event__id")
+        current_event = None
+        if event_id:
+            try:
+                current_event = Event.objects.get(pk=int(event_id))
+            except (Event.DoesNotExist, ValueError):
+                pass
+
+        extra_context["current_event"] = current_event
+        has_active_query = any(k for k in request.GET.keys() if k not in ("e",))
+
+        if current_event:
+            ev_answers = base_qs.filter(question__form__event=current_event)
+            distinct_emails = {
+                (em or "").strip().lower()
+                for em in ev_answers.values_list("applicant_email", flat=True)
+                if em
+            }
+            extra_context["current_event_total_answers"] = ev_answers.count()
+            extra_context["current_event_respondents"] = len(distinct_emails)
+            if current_event.end_date:
+                extra_context["current_event_is_passed"] = current_event.end_date < now
+            elif current_event.start_date:
+                extra_context["current_event_is_passed"] = current_event.start_date < now
+            else:
+                extra_context["current_event_is_passed"] = False
+            extra_context["is_grouped_view"] = False
+        elif not has_active_query:
+            if request.user.is_superuser:
+                accessible_events = Event.objects.all().order_by("-id")
+            else:
+                accessible_events = Event.objects.filter(
+                    Q(owner=request.user) | Q(co_organizers=request.user)
+                ).distinct().order_by("-id")
+
+            grouped_events = []
+            for ev in accessible_events:
+                ev_answers = base_qs.filter(question__form__event=ev)
+                tot = ev_answers.count()
+                distinct_emails = {
+                    (em or "").strip().lower()
+                    for em in ev_answers.values_list("applicant_email", flat=True)
+                    if em
+                }
+                recent = list(ev_answers.order_by("-submitted_at")[:4])
+                latest_submitted = recent[0].submitted_at if recent else None
+                if ev.end_date:
+                    ev_passed = ev.end_date < now
+                elif ev.start_date:
+                    ev_passed = ev.start_date < now
+                else:
+                    ev_passed = False
+
+                grouped_events.append({
+                    "event": ev,
+                    "is_passed": ev_passed,
+                    "total_answers": tot,
+                    "respondent_count": len(distinct_emails),
+                    "latest_submitted": latest_submitted,
+                    "recent_answers": recent,
+                    "has_more": tot > 4,
+                })
+
+            extra_context["grouped_events"] = grouped_events
+            extra_context["is_grouped_view"] = True
+        else:
+            extra_context["is_grouped_view"] = False
+
+        return super().changelist_view(request, extra_context=extra_context)
 
 
 # ─────────────────────────────────────────────
