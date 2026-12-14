@@ -94,23 +94,35 @@ def parse_faqs(text):
 
 # ─── helpers ─────────────────────────────────────────────────────────────────
 
-def _get_content_map(request=None):
+def _get_content_maps(request=None):
     """
-    Return a dict of {key: value} for all PageContent rows.
-    Memoized per HTTP request (instead of cross-request LocMemCache) so edits
-    in Admin take effect immediately across all Gunicorn workers while still
-    executing at most 1 query per request.
+    Return a tuple of (text_map, image_map) for all PageContent rows.
+    Memoized per HTTP request so edits in Admin take effect immediately
+    across all Gunicorn workers with at most 1 query per request.
     """
-    if request is not None and hasattr(request, "_pw_page_content_map"):
-        return request._pw_page_content_map
+    if request is not None and hasattr(request, "_pw_page_content_maps"):
+        return request._pw_page_content_maps
+    text_map = {}
+    image_map = {}
     try:
         from content.models import PageContent
-        mapping = {row.key: row.value for row in PageContent.objects.all()}
+        for row in PageContent.objects.all():
+            text_map[row.key] = row.value
+            if row.image:
+                try:
+                    image_map[row.key] = row.image.url
+                except Exception:
+                    pass
     except Exception:
-        mapping = {}
+        pass
+    maps = (text_map, image_map)
     if request is not None:
-        request._pw_page_content_map = mapping
-    return mapping
+        request._pw_page_content_maps = maps
+    return maps
+
+
+def _get_content_map(request=None):
+    return _get_content_maps(request=request)[0]
 
 
 class MenuItemFallback:
@@ -260,6 +272,17 @@ def get_content(context, key):
     if isinstance(val, str) and "{year}" in val:
         return val.replace("{year}", str(timezone.now().year))
     return val
+
+
+@register.simple_tag(takes_context=True)
+def get_content_image(context, key):
+    """
+    Return the uploaded image URL for an image-type PageContent row,
+    or empty string if none is uploaded (so templates fall back to static default).
+    """
+    request = context.get("request") if context else None
+    image_map = _get_content_maps(request=request)[1]
+    return image_map.get(key, "")
 
 
 @register.simple_tag(takes_context=True)

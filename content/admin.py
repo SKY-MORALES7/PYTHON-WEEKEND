@@ -396,21 +396,30 @@ class PageContentAdmin(admin.ModelAdmin):
     list_display  = ["label", "value_preview", "content_type_badge", "updated_at"]
     search_fields = ["label", "value"]
     ordering      = ["key"]
-    readonly_fields = ["key", "label", "content_type", "hint_display"]
+    readonly_fields = ["key", "label", "content_type", "hint_display", "image_preview"]
     list_filter   = ["page"]
 
-    fieldsets = (
-        (None, {
+    def get_fieldsets(self, request, obj=None):
+        base_info = (None, {
             "fields": ("label", "key", "content_type"),
             "description": (
                 "<strong>Note:</strong> Label, Key, and Type are set automatically. "
-                "Only edit the <em>Value</em> field below."
+                "Edit the content below."
             ),
-        }),
-        ("✏️ Edit Content", {
-            "fields": ("hint_display", "value"),
-        }),
-    )
+        })
+        if obj and obj.content_type == "image":
+            return (
+                base_info,
+                ("Hero / Banner Image", {
+                    "fields": ("hint_display", "image_preview", "image"),
+                }),
+            )
+        return (
+            base_info,
+            ("✏️ Edit Content", {
+                "fields": ("hint_display", "value"),
+            }),
+        )
 
     def changelist_view(self, request, extra_context=None):
         if not request.GET.get('page__exact'):
@@ -444,6 +453,18 @@ class PageContentAdmin(admin.ModelAdmin):
 
     # ── Display helpers ──────────────────────────────────────────────────────
 
+    def image_preview(self, obj):
+        if obj and obj.image:
+            return format_html(
+                '<img src="{}" alt="{}" style="max-height:180px;max-width:360px;object-fit:cover;border:2px solid #16213e;box-shadow:3px 3px 0 #16213e;" />',
+                obj.image.url,
+                obj.label,
+            )
+        return format_html(
+            '<span style="color:#64748b;font-style:italic;">No custom image uploaded — default template image is currently displayed.</span>'
+        )
+    image_preview.short_description = "Current Preview"
+
     def hint_display(self, obj):
         if obj.admin_help_text:
             return format_html(
@@ -458,6 +479,17 @@ class PageContentAdmin(admin.ModelAdmin):
     hint_display.short_description = "Guidance"
 
     def value_preview(self, obj):
+        if obj.content_type == "image":
+            if obj.image:
+                return format_html(
+                    '<span style="display:inline-flex;align-items:center;gap:8px;">'
+                    '<img src="{}" alt="" style="height:32px;width:56px;object-fit:cover;border:1.5px solid #16213e;" />'
+                    '<span style="color:#15803d;font-weight:700;">Custom image uploaded</span></span>',
+                    obj.image.url,
+                )
+            return format_html(
+                '<span style="color:#94a3b8;font-style:italic;">Default template image (click to upload)</span>'
+            )
         if obj.value:
             preview = obj.value[:90] + ("…" if len(obj.value) > 90 else "")
             return format_html('<span style="color:#333;">{}</span>', preview)
@@ -467,7 +499,8 @@ class PageContentAdmin(admin.ModelAdmin):
     value_preview.short_description = "Current Value (click to edit)"
 
     def content_type_badge(self, obj):
-        colour = "#4B8BBE" if obj.content_type == "text" else "#306998"
+        colour_map = {"text": "#4B8BBE", "richtext": "#306998", "image": "#16213E"}
+        colour = colour_map.get(obj.content_type, "#306998")
         return format_html(
             '<span style="background:{};color:#fff;padding:2px 8px;'
             'border-radius:12px;font-size:0.78rem;">{}</span>',

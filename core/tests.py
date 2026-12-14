@@ -539,6 +539,47 @@ class SponsorsAndPartnersGuideTests(TestCase):
         self.assertContains(resp_partner, "Become a Partner")
 
 
+@override_settings(ALLOWED_HOSTS=["*"])
+class HomeHeroImageAdminTests(TestCase):
+    def test_home_hero_image_fallback_upload_and_admin_form(self):
+        import io
+        from PIL import Image
+        from django.contrib.auth.models import User
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from content.models import PageContent
+
+        # Seeded by migration 0030
+        hero_row = PageContent.objects.get(key="home_hero_image")
+        self.assertEqual(hero_row.content_type, "image")
+
+        # Default static hero renders when no custom image is uploaded
+        resp_default = self.client.get("/")
+        self.assertEqual(resp_default.status_code, 200)
+        self.assertContains(resp_default, "code-campus-hero.jpg")
+
+        # Admin edit view renders image upload field (and not text value box)
+        su = User.objects.create_superuser("hero_su", "hero_su@example.com", "Password123!")
+        self.client.force_login(su)
+        admin_resp = self.client.get(f"/admin/content/pagecontent/{hero_row.pk}/change/")
+        self.assertEqual(admin_resp.status_code, 200)
+        self.assertContains(admin_resp, 'name="image"')
+        self.assertNotContains(admin_resp, 'name="value"')
+
+        # Uploading a custom hero image immediately renders on Home page
+        buf = io.BytesIO()
+        Image.new("RGB", (80, 40), color=(22, 33, 62)).save(buf, format="PNG")
+        hero_row.image = SimpleUploadedFile("custom_hero_banner.png", buf.getvalue(), content_type="image/png")
+        hero_row.save()
+        try:
+            resp_custom = self.client.get("/")
+            self.assertEqual(resp_custom.status_code, 200)
+            self.assertContains(resp_custom, hero_row.image.url)
+        finally:
+            if hero_row.image:
+                hero_row.image.delete(save=False)
+
+
+
 
 
 

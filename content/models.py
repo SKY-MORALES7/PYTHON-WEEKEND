@@ -455,6 +455,7 @@ class PageContent(models.Model):
     CONTENT_TYPE_CHOICES = [
         ("text",     "Plain text (single line)"),
         ("richtext", "Rich text (multi-paragraph)"),
+        ("image",    "Image upload"),
     ]
 
     PAGE_CHOICES = [
@@ -503,11 +504,17 @@ class PageContent(models.Model):
         blank=True,
         help_text="The content that will appear on the page. Leave blank to use the template default.",
     )
+    image = models.ImageField(
+        upload_to="site_content/",
+        blank=True,
+        null=True,
+        help_text="Used for image content blocks (e.g. Home Page hero background). Clear to revert to the default image.",
+    )
     content_type = models.CharField(
         max_length=20,
         choices=CONTENT_TYPE_CHOICES,
         default="text",
-        help_text="'Plain text' for short labels/headings; 'Rich text' for paragraphs.",
+        help_text="'Plain text' for short labels/headings; 'Rich text' for paragraphs; 'Image upload' for banners.",
     )
     updated_at = models.DateTimeField(auto_now=True)
 
