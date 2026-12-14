@@ -301,7 +301,10 @@
               </span>
               {% endif %}
               {% if sponsor.tier %}
-              <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-shield-blue mt-1">{{ sponsor.get_tier_display }}</span>
+              <span class="font-mono text-[10px] font-bold uppercase tracking-widest mt-2 inline-block"
+                    style="{% if sponsor.tier == 'gold' %}background-color:#FFD43B;color:#16213E;{% elif sponsor.tier == 'platinum' %}background-color:#16213E;color:#FFFFFF;{% elif sponsor.tier == 'silver' %}background-color:#E2E8F0;color:#16213E;{% else %}background-color:#306998;color:#FFFFFF;{% endif %}border:1.5px solid #16213E;padding:0.15rem 0.6rem;box-shadow:2px 2px 0 #16213E;">
+                {{ sponsor.get_tier_display }}
+              </span>
               {% endif %}
             {% if sponsor.website %}
             </a>
