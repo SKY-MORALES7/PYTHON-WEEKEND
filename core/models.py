@@ -28,12 +28,14 @@ class ContactMessage(TimeStampedModel):
     INTEREST_ATTEND = "attend"
     INTEREST_COACH = "coach"
     INTEREST_SPONSOR = "sponsor"
+    INTEREST_PARTNER = "partner"
     INTEREST_OTHER = "other"
 
     INTEREST_CHOICES = [
         (INTEREST_ATTEND, "Attend an event"),
         (INTEREST_COACH, "Volunteer as a coach"),
         (INTEREST_SPONSOR, "Sponsor Python Weekend"),
+        (INTEREST_PARTNER, "Become a Partner"),
         (INTEREST_OTHER, "Something else"),
     ]
 
@@ -146,4 +148,4 @@ class ContactMessage(TimeStampedModel):
 
         threading.Thread(target=_send, daemon=True).start()
 
-
+

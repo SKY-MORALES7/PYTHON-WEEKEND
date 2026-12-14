@@ -26,7 +26,7 @@
     </p>
 
     <div class="flex flex-wrap justify-center gap-5">
-      <a href="{% url 'core:contact' %}" class="btn-brutal-hero group">
+      <a href="{% url 'core:contact' %}?interest=partner" class="btn-brutal-hero group">
         <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider">Contact Us About Partnership</span>
         <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
           <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
@@ -38,19 +38,72 @@
 </section>
 
 
+<!-- ═══════════════════════════════════════════════════════
+     SECTION 2 — PARTNERSHIP CATEGORIES EXPLAINED (ABOVE LISTINGS)
+     ═══════════════════════════════════════════════════════ -->
+<section id="partnership-categories" class="py-16 bg-shield-ice/20 border-b-2.5 border-shield-navy">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center mb-10">
+      <span class="font-mono text-xs font-bold uppercase tracking-widest text-shield-navy bg-white px-3 py-1 border-2 border-shield-navy inline-block mb-3 shadow-brutal-sm">
+        How Partnerships Work
+      </span>
+      <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-3">
+        Partnership Categories
+      </h2>
+      <p class="font-body text-shield-navy text-base font-medium max-w-2xl mx-auto">
+        We collaborate with organisations at every level — from global strategic allies to local venue hosts and grassroots tech communities.
+      </p>
+    </div>
 
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {% for cat in partner_categories %}
+      <div class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal flex flex-col justify-between"
+           style="border-top: 6px solid {{ cat.accent }};">
+        <div>
+          <span class="font-mono text-xs font-bold uppercase tracking-widest inline-block mb-4 border-2 border-shield-navy shadow-brutal-sm"
+                style="background-color: {{ cat.bg }}; color: {{ cat.fg }}; padding: 0.25rem 0.75rem;">
+            {{ cat.badge }}
+          </span>
+          <h3 class="font-display font-bold text-2xl text-shield-navy uppercase tracking-tight mb-2">
+            {{ cat.title }}
+          </h3>
+          <p class="font-body text-shield-navy text-sm font-medium leading-relaxed">
+            {{ cat.summary }}
+          </p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="flex justify-center" style="margin-top: 2.25rem;">
+      <a href="{% url 'core:contact' %}?interest=partner"
+         class="group inline-flex items-center justify-center bg-white border-2.5 border-shield-navy shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all"
+         style="padding: 0.85rem 1.75rem; gap: 1rem;">
+        <span class="font-display font-bold text-lg text-shield-navy uppercase tracking-wider">Become a Partner</span>
+        <svg width="36" height="24" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
+          <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
+          <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
+        </svg>
+      </a>
+    </div>
+  </div>
+</section>
 
 
 <!-- ═══════════════════════════════════════════════════════
-     SECTION 2 — GLOBAL PARTNERS
+     SECTION 3 — GLOBAL PARTNERS
      ═══════════════════════════════════════════════════════ -->
 {% if global_partners %}
-<section class="py-16 bg-white border-b-2.5 border-shield-navy">
+<section id="partner-listings-global" class="py-16 bg-white border-b-2.5 border-shield-navy">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-    <span class="font-mono text-xs font-bold uppercase tracking-widest text-white bg-shield-blue px-3 py-1 border-2 border-shield-navy inline-block mb-3 shadow-brutal-sm">Global Partner</span>
-    <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-10">
+    <span class="font-mono text-xs font-bold uppercase tracking-widest border-2 border-shield-navy inline-block mb-3 shadow-brutal-sm"
+          style="background-color: #16213E; color: #FFFFFF; padding: 0.25rem 0.75rem;">Global Partner</span>
+    <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-3">
       Global Partners
     </h2>
+    <p class="font-body text-shield-navy text-sm font-medium max-w-2xl mx-auto mb-10" style="opacity: 0.85;">
+      Strategic organisations and foundations collaborating across multiple cities on curriculum, developer tools, outreach, or year-round programme support.
+    </p>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
       {% for partner in global_partners %}
@@ -66,6 +119,10 @@
           </span>
           {% endif %}
         </div>
+        <span class="font-mono text-[10px] font-bold uppercase tracking-widest border border-shield-navy mb-2 relative z-10"
+              style="background-color: #16213E; color: #FFFFFF; padding: 0.15rem 0.55rem;">
+          Global Partner
+        </span>
         {% if partner.tagline %}
         <p class="font-body text-shield-navy text-xs font-semibold leading-relaxed border-t-2 border-shield-navy/20 pt-3 w-full relative z-10">
           {{ partner.tagline }}
@@ -80,15 +137,19 @@
 
 
 <!-- ═══════════════════════════════════════════════════════
-     SECTION 3 — EVENT PARTNERS
+     SECTION 4 — EVENT PARTNERS
      ═══════════════════════════════════════════════════════ -->
 {% if event_partners %}
-<section class="py-16 bg-shield-ice/20 border-b-2.5 border-shield-navy">
+<section id="partner-listings-event" class="py-16 bg-shield-ice/20 border-b-2.5 border-shield-navy">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-    <span class="font-mono text-xs font-bold uppercase tracking-widest text-white bg-shield-blue px-3 py-1 border-2 border-shield-navy inline-block mb-3 shadow-brutal-sm">Event Partner</span>
-    <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-10">
+    <span class="font-mono text-xs font-bold uppercase tracking-widest border-2 border-shield-navy inline-block mb-3 shadow-brutal-sm"
+          style="background-color: #FFD43B; color: #16213E; padding: 0.25rem 0.75rem;">Event Partner</span>
+    <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-3">
       Event Partners
     </h2>
+    <p class="font-body text-shield-navy text-sm font-medium max-w-2xl mx-auto mb-10" style="opacity: 0.85;">
+      Universities, innovation hubs, co-working spaces, and local organisations providing venues, internet access, equipment, or on-the-ground hosting for city workshops.
+    </p>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
       {% for partner in event_partners %}
@@ -104,6 +165,10 @@
           </span>
           {% endif %}
         </div>
+        <span class="font-mono text-[10px] font-bold uppercase tracking-widest border border-shield-navy mb-2 relative z-10"
+              style="background-color: #FFD43B; color: #16213E; padding: 0.15rem 0.55rem;">
+          Event Partner
+        </span>
         {% if partner.tagline %}
         <p class="font-body text-shield-navy text-xs font-semibold leading-relaxed border-t-2 border-shield-navy/20 pt-3 w-full relative z-10">
           {{ partner.tagline }}
@@ -118,28 +183,38 @@
 
 
 <!-- ═══════════════════════════════════════════════════════
-     SECTION 4 — COMMUNITY SUPPORTERS
+     SECTION 5 — COMMUNITY SUPPORTERS
      ═══════════════════════════════════════════════════════ -->
 {% if community_partners %}
-<section class="py-16 bg-white border-b-2.5 border-shield-navy">
+<section id="partner-listings-community" class="py-16 bg-white border-b-2.5 border-shield-navy">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-    <span class="font-mono text-xs font-bold uppercase tracking-widest text-white bg-shield-blue px-3 py-1 border-2 border-shield-navy inline-block mb-3 shadow-brutal-sm">Community Supporter</span>
-    <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-10">
+    <span class="font-mono text-xs font-bold uppercase tracking-widest border-2 border-shield-navy inline-block mb-3 shadow-brutal-sm"
+          style="background-color: #306998; color: #FFFFFF; padding: 0.25rem 0.75rem;">Community Supporter</span>
+    <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight mb-3">
       Community Supporters
     </h2>
+    <p class="font-body text-shield-navy text-sm font-medium max-w-2xl mx-auto mb-10" style="opacity: 0.85;">
+      Local developer groups, Python chapters, volunteer networks, and media partners helping amplify workshops, recruit coaches, and welcome complete beginners.
+    </p>
 
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
       {% for partner in community_partners %}
       <a href="{{ partner.website|default:'#' }}" target="_blank" rel="noopener sponsored"
          class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal hover:shadow-brutal-hover hover:-translate-y-1 hover:border-shield-blue transition-all duration-300 flex flex-col items-center justify-center min-h-[120px] group overflow-hidden relative">
         <div class="absolute inset-0 bg-gradient-to-r from-[#4B8BBE]/15 via-transparent to-[#FFD43B]/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
-        {% if partner.logo %}
-        <img src="{{ partner.logo.url }}" alt="{{ partner.name }}" class="max-h-12 max-w-full object-contain grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-300 relative z-10" loading="lazy" />
-        {% else %}
-        <span class="font-display font-bold text-base text-shield-navy uppercase tracking-wider group-hover:text-shield-blue transition-colors relative z-10">
-          {{ partner.name }}
+        <div class="flex-1 flex items-center justify-center w-full mb-2">
+          {% if partner.logo %}
+          <img src="{{ partner.logo.url }}" alt="{{ partner.name }}" class="max-h-12 max-w-full object-contain grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-300 relative z-10" loading="lazy" />
+          {% else %}
+          <span class="font-display font-bold text-base text-shield-navy uppercase tracking-wider group-hover:text-shield-blue transition-colors relative z-10">
+            {{ partner.name }}
+          </span>
+          {% endif %}
+        </div>
+        <span class="font-mono text-[9px] font-bold uppercase tracking-wider border border-shield-navy relative z-10"
+              style="background-color: #306998; color: #FFFFFF; padding: 0.1rem 0.45rem;">
+          Community
         </span>
-        {% endif %}
       </a>
       {% endfor %}
     </div>
@@ -156,7 +231,7 @@
       <p class="font-body text-shield-navy text-lg font-medium mb-6">
         We are currently building our partner community.
       </p>
-      <a href="{% url 'core:contact' %}" class="btn-brutal-cta group max-w-sm mx-auto">
+      <a href="{% url 'core:contact' %}?interest=partner" class="btn-brutal-cta group max-w-sm mx-auto">
         <span class="font-display font-bold text-lg text-shield-navy uppercase tracking-wider">Become Our First Partner</span>
         <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
           <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>

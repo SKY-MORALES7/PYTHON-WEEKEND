@@ -480,6 +480,66 @@ class GroupedQuestionsAndAnswersAdminTests(TestCase):
         self.assertContains(flat, "I love Python!")
 
 
+@override_settings(ALLOWED_HOSTS=["*"])
+class SponsorsAndPartnersGuideTests(TestCase):
+    def test_sponsors_page_shows_tiers_above_listings_in_true_rank_order(self):
+        from sponsors.models import Sponsor
+
+        Sponsor.objects.create(name="Community Backer", tier="community", active=True)
+        Sponsor.objects.create(name="Silver Co", tier="silver", active=True)
+        Sponsor.objects.create(name="Gold Corp", tier="gold", active=True)
+        Sponsor.objects.create(name="Platinum Giant", tier="platinum", active=True)
+
+        resp = self.client.get("/sponsors/")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode("utf-8")
+
+        # Tiers guide appears ABOVE the sponsor listings
+        pos_guide = html.index('id="sponsorship-tiers"')
+        pos_listings = html.index('id="sponsor-listings"')
+        self.assertLess(pos_guide, pos_listings)
+
+        # True hierarchy order: Platinum -> Gold -> Silver -> Community
+        listings_html = html[pos_listings:]
+        self.assertTrue(
+            listings_html.index("Platinum Giant")
+            < listings_html.index("Gold Corp")
+            < listings_html.index("Silver Co")
+            < listings_html.index("Community Backer")
+        )
+        self.assertIn("/contact/?interest=sponsor", html)
+
+    def test_partners_page_shows_categories_above_listings_and_links_partner_interest(self):
+        from partners.models import Partner
+
+        Partner.objects.create(name="Global Org", category="global", active=True)
+        Partner.objects.create(name="Local Hub", category="event", active=True)
+        Partner.objects.create(name="PyGroup", category="community_supporter", active=True)
+
+        resp = self.client.get("/partners/")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode("utf-8")
+
+        pos_guide = html.index('id="partnership-categories"')
+        pos_global = html.index('id="partner-listings-global"')
+        self.assertLess(pos_guide, pos_global)
+        self.assertIn("Global Partner", html)
+        self.assertIn("Event Partner", html)
+        self.assertIn("Community Supporter", html)
+        self.assertIn("/contact/?interest=partner", html)
+
+    def test_contact_form_preselects_sponsor_and_partner_from_query_param(self):
+        resp_sponsor = self.client.get("/contact/?interest=sponsor")
+        self.assertEqual(resp_sponsor.status_code, 200)
+        self.assertEqual(resp_sponsor.context["form"].initial.get("interest"), "sponsor")
+
+        resp_partner = self.client.get("/contact/?interest=partner")
+        self.assertEqual(resp_partner.status_code, 200)
+        self.assertEqual(resp_partner.context["form"].initial.get("interest"), "partner")
+        self.assertContains(resp_partner, "Become a Partner")
+
+
+
 
 
 

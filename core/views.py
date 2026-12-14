@@ -246,7 +246,14 @@ class ContactView(View):
     template_name = "core/contact.html"
 
     def get(self, request):
+        from .forms import INTEREST_CHOICES
+
         initial = {}
+        valid_interests = {key for key, _ in INTEREST_CHOICES}
+        requested_interest = (request.GET.get("interest") or "").strip().lower()
+        if requested_interest in valid_interests:
+            initial["interest"] = requested_interest
+
         event_slug = request.GET.get("event")
         if event_slug:
             try:
@@ -413,11 +420,50 @@ class PartnersView(View):
         global_partners = all_partners.filter(category="global")
         event_partners = all_partners.filter(category="event")
         community_partners = all_partners.filter(category="community_supporter")
+        partner_categories = [
+            {
+                "key": "global",
+                "badge": "Global Partner",
+                "title": "Global Partners",
+                "bg": "#16213E",
+                "fg": "#FFFFFF",
+                "accent": "#16213E",
+                "summary": (
+                    "Strategic organisations and foundations collaborating across multiple cities on "
+                    "curriculum, developer tools, outreach, or year-round programme support."
+                ),
+            },
+            {
+                "key": "event",
+                "badge": "Event Partner",
+                "title": "Event Partners",
+                "bg": "#FFD43B",
+                "fg": "#16213E",
+                "accent": "#FFB800",
+                "summary": (
+                    "Universities, innovation hubs, co-working spaces, and local organisations providing "
+                    "venues, internet access, equipment, or on-the-ground hosting for city workshops."
+                ),
+            },
+            {
+                "key": "community_supporter",
+                "badge": "Community Supporter",
+                "title": "Community Supporters",
+                "bg": "#306998",
+                "fg": "#FFFFFF",
+                "accent": "#306998",
+                "summary": (
+                    "Local developer groups, Python chapters, volunteer networks, and media partners "
+                    "helping amplify workshops, recruit coaches, and welcome complete beginners."
+                ),
+            },
+        ]
         context = {
             "flatpage":           flatpage,
             "global_partners":    global_partners,
             "event_partners":     event_partners,
             "community_partners": community_partners,
+            "partner_categories": partner_categories,
         }
         context.update(_footer_context())
         return render(request, self.template_name, context)

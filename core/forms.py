@@ -6,6 +6,7 @@ INTEREST_CHOICES = [
     ("attend", "Attend an event"),
     ("coach", "Volunteer as a coach"),
     ("sponsor", "Sponsor Python Weekend"),
+    ("partner", "Become a Partner"),
     ("other", "Something else"),
 ]
 
