@@ -439,19 +439,42 @@ class GroupedQuestionsAndAnswersAdminTests(TestCase):
         self.assertContains(flat, "Why join Lagos?")
 
     def test_answers_admin_grouped_drilldown_and_flat_views(self):
+        from applications.models import Question, Answer
+
+        # Add a second answer for the same applicant so we verify 1 row per person at Level 2
+        q_age = Question.objects.create(
+            form=self.form, title="How old are you?", question_type="number", is_required=True, order=4
+        )
+        Answer.objects.create(
+            application=self.app, question=q_age, applicant_email="ada@example.com", answer="28"
+        )
+
         self.client.force_login(self.superuser)
 
+        # Level 1: Events list (no Preview button, only View Answers)
         grouped = self.client.get("/admin/applications/answer/")
         self.assertEqual(grouped.status_code, 200)
         self.assertContains(grouped, "Python Weekend Lagos")
         self.assertContains(grouped, "View Answers")
+        self.assertNotContains(grouped, "toggleAnsPreview")
 
-        drilled = self.client.get(f"/admin/applications/answer/?question__form__event__id__exact={self.event.id}")
-        self.assertEqual(drilled.status_code, 200)
-        self.assertContains(drilled, "Submitted Application Answers")
-        self.assertContains(drilled, "I love Python!")
-        self.assertContains(drilled, "Ada Lovelace")
+        # Level 2: 1 row per applicant for this event (Ada Lovelace appears once with 2 answers)
+        event_people = self.client.get(f"/admin/applications/answer/?question__form__event__id__exact={self.event.id}")
+        self.assertEqual(event_people.status_code, 200)
+        self.assertContains(event_people, "Ada Lovelace")
+        self.assertEqual(event_people.content.decode("utf-8").count('class="pw-person-link"'), 1)
 
+        # Level 3: Clicking Ada's name shows all of her answers together
+        person_detail = self.client.get(
+            f"/admin/applications/answer/?question__form__event__id__exact={self.event.id}&applicant_email=ada@example.com"
+        )
+        self.assertEqual(person_detail.status_code, 200)
+        self.assertContains(person_detail, "Ada Lovelace")
+        self.assertContains(person_detail, "I love Python!")
+        self.assertContains(person_detail, "How old are you?")
+        self.assertContains(person_detail, "28")
+
+        # Flat view still works
         flat = self.client.get("/admin/applications/answer/?all=1")
         self.assertEqual(flat.status_code, 200)
         self.assertContains(flat, "I love Python!")

@@ -60,7 +60,7 @@
     font-size: 24px;
     font-weight: 800;
     color: #16213E;
-    margin: 0 0 10px 0;
+    margin: 0 0 8px 0;
     line-height: 1.2;
   }
   .pw-focus-stats {
@@ -80,6 +80,9 @@
     color: #16213E;
   }
   .pw-stat-pill.blue { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
+  .pw-stat-pill.approved { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+  .pw-stat-pill.pending { background: #fef9c3; border-color: #ca8a04; color: #854d0e; }
+  .pw-stat-pill.rejected { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
   .pw-btn-return {
     display: inline-flex;
     align-items: center;
@@ -150,6 +153,13 @@
     text-decoration: none !important;
   }
   .pw-event-link:hover { color: #306998 !important; text-decoration: underline !important; }
+  .pw-person-link {
+    font-size: 15px;
+    font-weight: 800;
+    color: #16213E !important;
+    text-decoration: none !important;
+  }
+  .pw-person-link:hover { color: #306998 !important; text-decoration: underline !important; }
   .pw-btn-drill {
     display: inline-flex;
     align-items: center;
@@ -166,42 +176,6 @@
     box-shadow: 2px 2px 0 #16213E;
   }
   .pw-btn-drill:hover { background: #16213E; color: #FFD43B !important; }
-  .pw-btn-preview {
-    background: #ffffff;
-    border: 1.5px solid #16213E;
-    color: #16213E;
-    font-family: var(--font-display, 'Rajdhani', sans-serif);
-    font-size: 11px;
-    font-weight: 800;
-    text-transform: uppercase;
-    padding: 5px 10px;
-    cursor: pointer;
-    box-shadow: 1.5px 1.5px 0 #16213E;
-  }
-  .pw-btn-preview:hover { background: #e0f2fe; }
-  .pw-drawer-content {
-    background: #f8fafc;
-    border: 1.5px solid #cbd5e1;
-    padding: 14px 16px;
-  }
-  .pw-mini-table {
-    width: 100%;
-    border-collapse: collapse;
-    background: #ffffff;
-    border: 1.5px solid #16213E;
-  }
-  .pw-mini-table th {
-    background: #f1f5f9 !important;
-    color: #16213E !important;
-    font-size: 11px !important;
-    padding: 8px 12px !important;
-    border-bottom: 1.5px solid #16213E !important;
-  }
-  .pw-mini-table td {
-    padding: 9px 12px !important;
-    font-size: 13px !important;
-    border-bottom: 1px solid #e2e8f0 !important;
-  }
   .pw-badge {
     display: inline-flex;
     align-items: center;
@@ -212,15 +186,129 @@
     border-radius: 3px;
     text-transform: uppercase;
   }
-  .pw-badge.open { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+  .pw-badge.open, .pw-badge.approved { background: #dcfce7; border-color: #16a34a; color: #15803d; }
   .pw-badge.closed { background: #f1f5f9; border-color: #94a3b8; color: #475569; }
+  .pw-badge.pending { background: #fef9c3; border-color: #ca8a04; color: #854d0e; }
+  .pw-badge.rejected { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+  .pw-search-box {
+    width: 100%;
+    max-width: 360px;
+    padding: 9px 14px;
+    border: 2px solid #16213E;
+    font-size: 13px;
+    color: #16213E;
+    background: #ffffff;
+    box-shadow: 2px 2px 0 #16213E;
+  }
+  .pw-qa-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 860px;
+  }
+  .pw-qa-card {
+    background: #ffffff;
+    border: 2px solid #16213E;
+    border-left: 5px solid #306998;
+    box-shadow: 4px 4px 0 #16213E;
+    padding: 16px 20px;
+  }
+  .pw-qa-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .pw-qa-question {
+    font-size: 14px;
+    font-weight: 800;
+    color: #16213E;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .pw-qa-answer {
+    font-size: 15px;
+    color: #334155;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .pw-qa-meta {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: #64748b;
+  }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="pw-ans-container">
 
-  {% if current_event %}
+  {# ── LEVEL 3: SINGLE APPLICANT'S ALL ANSWERS FOR THIS EVENT ── #}
+  {% if answer_view_mode == "applicant_detail" and current_event %}
+    <div class="pw-focus-card">
+      <div>
+        <div class="pw-focus-label">{{ current_event.title }} &bull; Applicant Responses</div>
+        <h2 class="pw-focus-title">{{ selected_applicant_name }}</h2>
+        <div style="font-size: 13px; color: #475569; margin-bottom: 12px;">
+          {{ selected_applicant_email }}
+          {% if selected_applicant_submitted_at %}
+            &bull; Submitted {{ selected_applicant_submitted_at|date:"M d, Y, g:i a" }}
+          {% endif %}
+        </div>
+        <div class="pw-focus-stats">
+          <span class="pw-stat-pill blue">Total Answers: <strong>{{ selected_applicant_answers|length }}</strong></span>
+          {% if selected_applicant_app %}
+            <span class="pw-stat-pill {{ selected_applicant_app.status }}">
+              Status: <strong>{{ selected_applicant_app.get_status_display }}</strong>
+            </span>
+          {% endif %}
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+        {% if selected_applicant_app %}
+          <a href="{% url 'admin:applications_eventapplication_change' selected_applicant_app.id %}" class="pw-btn-secondary">
+            Review Application &rarr;
+          </a>
+        {% endif %}
+        <a href="?question__form__event__id__exact={{ current_event.id }}" class="pw-btn-return">
+          &larr; Back to {{ current_event.title }}
+        </a>
+      </div>
+    </div>
+
+    {% if selected_applicant_answers %}
+      <div class="pw-qa-list">
+        {% for ans in selected_applicant_answers %}
+        <div class="pw-qa-card">
+          <div class="pw-qa-card-head">
+            <div class="pw-qa-question">{{ forloop.counter }}. {{ ans.question.title }}</div>
+            <a href="{% url 'admin:applications_answer_change' ans.id %}" style="font-size: 12px; font-weight: 700; color: #0284c7; white-space: nowrap;">
+              Edit &rarr;
+            </a>
+          </div>
+          <div class="pw-qa-answer">{% if ans.answer %}{{ ans.answer }}{% else %}<span style="color:#94a3b8;font-style:italic;">(No answer provided)</span>{% endif %}</div>
+          <div class="pw-qa-meta">
+            <span>Question Type: {{ ans.question.get_question_type_display }}</span>
+            <span>Submitted {{ ans.submitted_at|date:"M d, Y, g:i a" }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="background:#ffffff;border:2px solid #16213E;padding:32px;text-align:center;color:#64748b;">
+        No answers found for this applicant.
+      </div>
+    {% endif %}
+
+  {# ── LEVEL 2: 1 ROW PER APPLICANT FOR THIS EVENT ── #}
+  {% elif answer_view_mode == "event_applicants" and current_event %}
     <div class="pw-focus-card">
       <div>
         <div class="pw-focus-label">Submitted Application Answers</div>
@@ -230,7 +318,7 @@
           {% if current_event.start_date %} &bull; {{ current_event.start_date|date:"M d, Y" }}{% endif %}
         </div>
         <div class="pw-focus-stats">
-          <span class="pw-stat-pill blue">Respondents: <strong>{{ current_event_respondents }}</strong></span>
+          <span class="pw-stat-pill blue">Applicants: <strong>{{ current_event_respondents }}</strong></span>
           <span class="pw-stat-pill">Total Answers: <strong>{{ current_event_total_answers }}</strong></span>
         </div>
       </div>
@@ -244,12 +332,84 @@
       </div>
     </div>
 
-    {{ block.super }}
-
-  {% elif is_grouped_view %}
     <div class="pw-mode-bar">
       <div class="pw-mode-info">
-        Grouped by Event: Click an event to view all submitted answers, filter by question, or search applicants.
+        Click an applicant's name to view all their answers for {{ current_event.title }}.
+      </div>
+      <input type="text" id="pw-applicant-filter" class="pw-search-box" placeholder="Filter by name or email..." oninput="filterEventApplicants(this.value)" />
+    </div>
+
+    <table class="pw-grouped-table" id="pw-event-applicants-table">
+      <thead>
+        <tr>
+          <th style="width: 34%;">Applicant</th>
+          <th style="width: 16%; text-align: center;">Answers</th>
+          <th style="width: 14%; text-align: center;">Status</th>
+          <th style="width: 18%;">Submitted</th>
+          <th style="width: 18%; text-align: right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for person in event_applicants %}
+        <tr data-search="{{ person.display_name|lower }} {{ person.email|lower }}">
+          <td>
+            <div>
+              <a href="?question__form__event__id__exact={{ current_event.id }}&amp;applicant_email={{ person.email|urlencode }}" class="pw-person-link">
+                {{ person.display_name }}
+              </a>
+            </div>
+            {% if person.full_name %}
+            <div style="font-size: 12px; color: #64748b; margin-top: 2px;">{{ person.email }}</div>
+            {% endif %}
+          </td>
+          <td style="text-align: center;">
+            <span style="font-size: 15px; font-weight: 800; color: #16213E;">{{ person.answer_count }}</span>
+            <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">
+              {% if person.answer_count == 1 %}Answer{% else %}Answers{% endif %}
+            </span>
+          </td>
+          <td style="text-align: center;">
+            {% if person.application %}
+              <span class="pw-badge {{ person.application.status }}">{{ person.application.get_status_display }}</span>
+            {% else %}
+              <span class="pw-badge closed">—</span>
+            {% endif %}
+          </td>
+          <td style="font-size: 13px; color: #475569;">
+            {{ person.submitted_at|date:"M d, Y, g:i a"|default:"—" }}
+          </td>
+          <td style="text-align: right;">
+            <a href="?question__form__event__id__exact={{ current_event.id }}&amp;applicant_email={{ person.email|urlencode }}" class="pw-btn-drill">
+              View Answers &raquo;
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5" style="text-align: center; padding: 36px; color: #64748b;">
+            No answers have been submitted for this event yet.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <script>
+      function filterEventApplicants(q) {
+        var term = (q || '').trim().toLowerCase();
+        var rows = document.querySelectorAll('#pw-event-applicants-table tbody tr[data-search]');
+        rows.forEach(function (row) {
+          var hay = row.getAttribute('data-search') || '';
+          row.style.display = (!term || hay.indexOf(term) !== -1) ? '' : 'none';
+        });
+      }
+    </script>
+
+  {# ── LEVEL 1: GROUPED BY EVENT OVERVIEW (NO PREVIEW BUTTON) ── #}
+  {% elif answer_view_mode == "grouped_events" %}
+    <div class="pw-mode-bar">
+      <div class="pw-mode-info">
+        Grouped by Event: Click an event to see the list of applicants and inspect each person's answers.
       </div>
       <a href="?all=1" class="pw-flat-link">View All Flat Table &rarr;</a>
     </div>
@@ -257,11 +417,11 @@
     <table class="pw-grouped-table">
       <thead>
         <tr>
-          <th style="width: 36%;">Event</th>
+          <th style="width: 38%;">Event</th>
           <th style="width: 15%; text-align: center;">Respondents</th>
           <th style="width: 15%; text-align: center;">Total Answers</th>
           <th style="width: 16%;">Latest Submission</th>
-          <th style="width: 18%; text-align: right;">Actions</th>
+          <th style="width: 16%; text-align: right;">Action</th>
         </tr>
       </thead>
       <tbody>
@@ -309,66 +469,11 @@
           </td>
 
           <td style="text-align: right;">
-            <div style="display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center;">
-              {% if item.recent_answers %}
-              <button type="button" class="pw-btn-preview" onclick="toggleAnsPreview('ans-preview-{{ forloop.counter }}', this)">
-                Preview
-              </button>
-              {% endif %}
-              <a href="?question__form__event__id__exact={{ item.event.id }}" class="pw-btn-drill">
-                View Answers &raquo;
-              </a>
-            </div>
+            <a href="?question__form__event__id__exact={{ item.event.id }}" class="pw-btn-drill">
+              View Answers &raquo;
+            </a>
           </td>
         </tr>
-
-        {% if item.recent_answers %}
-        <tr id="ans-preview-{{ forloop.counter }}" style="display: none;">
-          <td colspan="5" style="padding: 0 !important;">
-            <div class="pw-drawer-content">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <span style="font-weight: 800; font-size: 12px; text-transform: uppercase; color: #16213E;">
-                  Recent Answers for {{ item.event.title }} (Showing {{ item.recent_answers|length }} of {{ item.total_answers }})
-                </span>
-                <a href="?question__form__event__id__exact={{ item.event.id }}" style="font-size: 12px; font-weight: 700; color: #0284c7;">
-                  View all {{ item.total_answers }} answers &rarr;
-                </a>
-              </div>
-              <table class="pw-mini-table">
-                <thead>
-                  <tr>
-                    <th style="width: 26%;">Applicant</th>
-                    <th style="width: 24%;">Question</th>
-                    <th style="width: 32%;">Answer</th>
-                    <th style="width: 18%; text-align: right;">Submitted</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for ans in item.recent_answers %}
-                  <tr>
-                    <td>
-                      {% if ans.application and ans.application.full_name %}
-                        <strong>{{ ans.application.full_name }}</strong><br>
-                        <span style="font-size: 11px; color: #64748b;">{{ ans.applicant_email }}</span>
-                      {% else %}
-                        <strong>{{ ans.applicant_email }}</strong>
-                      {% endif %}
-                    </td>
-                    <td>{{ ans.question.title }}</td>
-                    <td>{{ ans.answer|truncatechars:80|default:"(empty)" }}</td>
-                    <td style="text-align: right;">
-                      <a href="{% url 'admin:applications_answer_change' ans.id %}" style="color: #0284c7; font-weight: 700;">
-                        {{ ans.submitted_at|date:"M d, Y" }} &rarr;
-                      </a>
-                    </td>
-                  </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </td>
-        </tr>
-        {% endif %}
         {% empty %}
         <tr>
           <td colspan="5" style="text-align: center; padding: 36px; color: #64748b;">
@@ -379,6 +484,7 @@
       </tbody>
     </table>
 
+  {# ── FLAT / SEARCH FALLBACK ── #}
   {% else %}
     <div class="pw-mode-bar">
       <div class="pw-mode-info">
@@ -390,18 +496,4 @@
   {% endif %}
 
 </div>
-
-<script>
-  function toggleAnsPreview(id, btn) {
-    var row = document.getElementById(id);
-    if (!row) return;
-    if (row.style.display === 'none' || !row.style.display) {
-      row.style.display = 'table-row';
-      if (btn) btn.textContent = 'Hide';
-    } else {
-      row.style.display = 'none';
-      if (btn) btn.textContent = 'Preview';
-    }
-  }
-</script>
 {% endblock %}

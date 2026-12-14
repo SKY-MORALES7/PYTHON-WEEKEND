@@ -538,6 +538,11 @@ class AnswerAdmin(admin.ModelAdmin):
             return obj.application.event.title
         return "—"
 
+    def lookup_allowed(self, lookup, value, request=None):
+        if lookup in ("applicant_email", "applicant_email__iexact"):
+            return True
+        return super().lookup_allowed(lookup, value, request=request)
+
     def get_queryset(self, request):
         qs = super().get_queryset(request).select_related(
             "question", "question__form", "question__form__event", "application", "application__event"
@@ -555,6 +560,7 @@ class AnswerAdmin(admin.ModelAdmin):
         now = timezone.now()
 
         event_id = request.GET.get("question__form__event__id__exact") or request.GET.get("question__form__event__id")
+        selected_email = (request.GET.get("applicant_email") or "").strip()
         current_event = None
         if event_id:
             try:
@@ -567,19 +573,83 @@ class AnswerAdmin(admin.ModelAdmin):
 
         if current_event:
             ev_answers = base_qs.filter(question__form__event=current_event)
-            distinct_emails = {
-                (em or "").strip().lower()
-                for em in ev_answers.values_list("applicant_email", flat=True)
-                if em
-            }
-            extra_context["current_event_total_answers"] = ev_answers.count()
-            extra_context["current_event_respondents"] = len(distinct_emails)
             if current_event.end_date:
                 extra_context["current_event_is_passed"] = current_event.end_date < now
             elif current_event.start_date:
                 extra_context["current_event_is_passed"] = current_event.start_date < now
             else:
                 extra_context["current_event_is_passed"] = False
+
+            if selected_email:
+                # Level 3: Single applicant's full Q&A responses for this event
+                person_answers = list(
+                    ev_answers.filter(applicant_email__iexact=selected_email).order_by("question__order", "id")
+                )
+                app_obj = next((a.application for a in person_answers if a.application), None)
+                if not app_obj:
+                    app_obj = EventApplication.objects.filter(
+                        event=current_event, email__iexact=selected_email
+                    ).first()
+                full_name = ""
+                if app_obj and app_obj.full_name:
+                    full_name = app_obj.full_name
+                else:
+                    for a in person_answers:
+                        if a.question and "name" in a.question.title.lower() and a.answer.strip():
+                            full_name = a.answer.strip()
+                            break
+                extra_context["answer_view_mode"] = "applicant_detail"
+                extra_context["selected_applicant_email"] = selected_email
+                extra_context["selected_applicant_name"] = full_name or selected_email
+                extra_context["selected_applicant_app"] = app_obj
+                extra_context["selected_applicant_answers"] = person_answers
+                extra_context["selected_applicant_submitted_at"] = (
+                    max((a.submitted_at for a in person_answers if a.submitted_at), default=None)
+                )
+            else:
+                # Level 2: 1 row per applicant for this event
+                # Group answers by lowercased applicant_email, newest submission first
+                grouped_people = {}
+                for ans in ev_answers.order_by("-submitted_at", "question__order", "id"):
+                    key = (ans.applicant_email or "").strip().lower()
+                    if not key:
+                        continue
+                    if key not in grouped_people:
+                        grouped_people[key] = {
+                            "email": ans.applicant_email.strip(),
+                            "full_name": ans.application.full_name if ans.application and ans.application.full_name else "",
+                            "application": ans.application,
+                            "answer_count": 0,
+                            "submitted_at": ans.submitted_at,
+                        }
+                    entry = grouped_people[key]
+                    entry["answer_count"] += 1
+                    if not entry["full_name"] and ans.question and "name" in ans.question.title.lower() and (ans.answer or "").strip():
+                        entry["full_name"] = ans.answer.strip()
+                    if not entry["application"] and ans.application:
+                        entry["application"] = ans.application
+                    if ans.submitted_at and (entry["submitted_at"] is None or ans.submitted_at > entry["submitted_at"]):
+                        entry["submitted_at"] = ans.submitted_at
+
+                # Backfill application status if needed
+                apps_by_email = {
+                    (ap.email or "").strip().lower(): ap
+                    for ap in EventApplication.objects.filter(event=current_event)
+                }
+                applicants_list = []
+                for key, entry in grouped_people.items():
+                    if not entry["application"] and key in apps_by_email:
+                        entry["application"] = apps_by_email[key]
+                        if not entry["full_name"] and entry["application"].full_name:
+                            entry["full_name"] = entry["application"].full_name
+                    entry["display_name"] = entry["full_name"] or entry["email"]
+                    applicants_list.append(entry)
+
+                extra_context["answer_view_mode"] = "event_applicants"
+                extra_context["event_applicants"] = applicants_list
+                extra_context["current_event_respondents"] = len(applicants_list)
+                extra_context["current_event_total_answers"] = ev_answers.count()
+
             extra_context["is_grouped_view"] = False
         elif not has_active_query:
             if request.user.is_superuser:
@@ -598,8 +668,7 @@ class AnswerAdmin(admin.ModelAdmin):
                     for em in ev_answers.values_list("applicant_email", flat=True)
                     if em
                 }
-                recent = list(ev_answers.order_by("-submitted_at")[:4])
-                latest_submitted = recent[0].submitted_at if recent else None
+                latest_submitted = ev_answers.order_by("-submitted_at").values_list("submitted_at", flat=True).first()
                 if ev.end_date:
                     ev_passed = ev.end_date < now
                 elif ev.start_date:
@@ -613,13 +682,13 @@ class AnswerAdmin(admin.ModelAdmin):
                     "total_answers": tot,
                     "respondent_count": len(distinct_emails),
                     "latest_submitted": latest_submitted,
-                    "recent_answers": recent,
-                    "has_more": tot > 4,
                 })
 
+            extra_context["answer_view_mode"] = "grouped_events"
             extra_context["grouped_events"] = grouped_events
             extra_context["is_grouped_view"] = True
         else:
+            extra_context["answer_view_mode"] = "flat"
             extra_context["is_grouped_view"] = False
 
         return super().changelist_view(request, extra_context=extra_context)
