@@ -289,9 +289,6 @@
         <div class="pw-qa-card">
           <div class="pw-qa-card-head">
             <div class="pw-qa-question">{{ forloop.counter }}. {{ ans.question.title }}</div>
-            <a href="{% url 'admin:applications_answer_change' ans.id %}" style="font-size: 12px; font-weight: 700; color: #0284c7; white-space: nowrap;">
-              Edit &rarr;
-            </a>
           </div>
           <div class="pw-qa-answer">{% if ans.answer %}{{ ans.answer }}{% else %}<span style="color:#94a3b8;font-style:italic;">(No answer provided)</span>{% endif %}</div>
           <div class="pw-qa-meta">

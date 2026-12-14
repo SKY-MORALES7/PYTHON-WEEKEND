@@ -245,7 +245,7 @@
         </div>
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
-        {% if current_event_form %}
+        {% if current_event_form and current_event_form.is_open %}
           <a href="{% url 'admin:applications_form_change' current_event_form.id %}" class="pw-btn-secondary">
             Edit Form Inline &rarr;
           </a>
@@ -303,9 +303,11 @@
                 <span class="pw-badge {% if item.form.is_open %}open{% else %}closed{% endif %}">
                   {% if item.form.is_open %}Form Open{% else %}Form Closed{% endif %}
                 </span>
+                {% if item.form.is_open %}
                 <a href="{% url 'admin:applications_form_change' item.form.id %}" style="font-size: 12px; font-weight: 700; color: #0284c7;">
                   Edit Form &rarr;
                 </a>
+                {% endif %}
               </div>
             {% else %}
               <span class="pw-badge closed">No Form Created</span>
