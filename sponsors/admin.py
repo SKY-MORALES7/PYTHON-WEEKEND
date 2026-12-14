@@ -9,14 +9,25 @@
 
 
 from django.contrib import admin
+from django.db import models
+from core.widgets import AdminImagePreviewWidget, render_admin_list_thumbnail
 from .models import Sponsor
 
 @admin.register(Sponsor)
 class SponsorAdmin(admin.ModelAdmin):
-    list_display  = ["name", "tier", "active"]
+    list_display  = ["logo_thumb", "name", "tier", "active"]
+    list_display_links = ["logo_thumb", "name"]
     list_editable = ["active"]
     list_filter   = ["tier", "active"]
     search_fields = ["name", "tagline"]
+    list_per_page = 25
+    formfield_overrides = {
+        models.ImageField: {"widget": AdminImagePreviewWidget},
+    }
+
+    @admin.display(description="Logo")
+    def logo_thumb(self, obj):
+        return render_admin_list_thumbnail(obj.logo, alt=obj.name, fit="contain")
 
     def get_changelist(self, request, **kwargs):
         BaseCL = super().get_changelist(request, **kwargs)

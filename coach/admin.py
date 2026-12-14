@@ -1,11 +1,22 @@
 from django.contrib import admin
+from django.db import models
+from core.widgets import AdminImagePreviewWidget, render_admin_list_thumbnail
 from .models import Coach
 
 @admin.register(Coach)
 class CoachAdmin(admin.ModelAdmin):
-    list_display = ["name", "role", "active"]
+    list_display = ["photo_thumb", "name", "role", "active"]
+    list_display_links = ["photo_thumb", "name"]
     list_editable = ["active"]
     search_fields = ["name"]
+    list_per_page = 25
+    formfield_overrides = {
+        models.ImageField: {"widget": AdminImagePreviewWidget},
+    }
+
+    @admin.display(description="Photo")
+    def photo_thumb(self, obj):
+        return render_admin_list_thumbnail(obj.photo, alt=obj.name, fit="cover")
 
     def get_changelist(self, request, **kwargs):
         BaseCL = super().get_changelist(request, **kwargs)

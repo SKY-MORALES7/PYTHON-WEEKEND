@@ -579,6 +579,61 @@ class HomeHeroImageAdminTests(TestCase):
                 hero_row.image.delete(save=False)
 
 
+@override_settings(ALLOWED_HOSTS=["*"])
+class AdminImagePreviewTests(TestCase):
+    def test_preview_widget_renders_on_all_image_admins_and_lists(self):
+        import io
+        from PIL import Image
+        from django.contrib.auth.models import User
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from sponsors.models import Sponsor
+        from partners.models import Partner
+        from coach.models import Coach
+
+        su = User.objects.create_superuser("img_su", "img_su@example.com", "Password123!")
+        self.client.force_login(su)
+
+        def _make_img(name):
+            buf = io.BytesIO()
+            Image.new("RGB", (40, 40), color=(48, 105, 152)).save(buf, format="PNG")
+            return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
+
+        sp = Sponsor.objects.create(name="Preview Sponsor", tier="gold", logo=_make_img("sp_prev.png"))
+        pt = Partner.objects.create(name="Preview Partner", category="global", logo=_make_img("pt_prev.png"))
+        co = Coach.objects.create(name="Preview Coach", role="Mentor", photo=_make_img("co_prev.png"))
+
+        try:
+            for url, expected_img in [
+                (f"/admin/sponsors/sponsor/{sp.pk}/change/", sp.logo.url),
+                (f"/admin/partners/partner/{pt.pk}/change/", pt.logo.url),
+                (f"/admin/coach/coach/{co.pk}/change/", co.photo.url),
+                ("/admin/content/event/add/", None),
+                ("/admin/content/blogpost/add/", None),
+                ("/admin/applications/form/add/", None),
+                ("/admin/tutorials/tutorial/add/", None),
+            ]:
+                resp = self.client.get(url)
+                self.assertEqual(resp.status_code, 200, f"Failed on {url}")
+                self.assertContains(resp, "pw-img-preview-wrap")
+                self.assertContains(resp, "admin_image_preview.js")
+                if expected_img:
+                    self.assertContains(resp, expected_img)
+
+            for list_url, expected_img in [
+                ("/admin/sponsors/sponsor/", sp.logo.url),
+                ("/admin/partners/partner/", pt.logo.url),
+                ("/admin/coach/coach/", co.photo.url),
+            ]:
+                lresp = self.client.get(list_url)
+                self.assertEqual(lresp.status_code, 200, f"Failed on {list_url}")
+                self.assertContains(lresp, expected_img)
+        finally:
+            for f in (sp.logo, pt.logo, co.photo):
+                if f:
+                    f.delete(save=False)
+
+
+
 
 
 

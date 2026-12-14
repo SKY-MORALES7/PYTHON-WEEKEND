@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib import admin
 from django.db import models
+from core.widgets import AdminImagePreviewWidget
 from .models import Form, Question, Answer, OrganizerApplication, EventApplication, PortalNotification
 from content.models import Event
 
@@ -370,6 +371,9 @@ class FormAdmin(admin.ModelAdmin):
     list_filter = ("is_open",)
     search_fields = ("event__title", "text_header")
     inlines = [QuestionInline]
+    formfield_overrides = {
+        models.ImageField: {"widget": AdminImagePreviewWidget},
+    }
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "event" and not request.user.is_superuser:

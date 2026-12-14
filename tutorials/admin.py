@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.db import models
+from core.widgets import AdminImagePreviewWidget
 from .models import Tutorial, TutorialSection
 
 class TutorialSectionInline(admin.StackedInline):
@@ -15,6 +17,9 @@ class TutorialAdmin(admin.ModelAdmin):
     list_filter  = ["published", "difficulty", "resource_type"]
     search_fields = ["title"]
     inlines = [TutorialSectionInline]
+    formfield_overrides = {
+        models.ImageField: {"widget": AdminImagePreviewWidget},
+    }
 
     def get_changelist(self, request, **kwargs):
         BaseCL = super().get_changelist(request, **kwargs)

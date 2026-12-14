@@ -1,7 +1,9 @@
 from django.contrib import admin
+from django.db import models
 from django.urls import reverse
 from django.http import HttpResponseRedirect
 from django.utils.html import format_html
+from core.widgets import AdminImagePreviewWidget
 from .models import (
     BlogPost, BlogSection, Event,
     WebsiteContent, WebsiteMenus,
@@ -30,6 +32,9 @@ class BlogPostAdmin(admin.ModelAdmin):
     list_filter  = ["published"]
     search_fields = ["title", "author"]
     inlines = [BlogSectionInline]
+    formfield_overrides = {
+        models.ImageField: {"widget": AdminImagePreviewWidget},
+    }
 
     fieldsets = (
         ("Post info", {
@@ -231,6 +236,9 @@ class EventAdminForm(forms.ModelForm):
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     form = EventAdminForm
+    formfield_overrides = {
+        models.ImageField: {"widget": AdminImagePreviewWidget},
+    }
     list_display  = ["title", "start_date", "city", "country", "expected_attendees", "application_open", "published"]
     list_editable = ["published", "application_open"]
     prepopulated_fields = {"slug": ("title",)}
