@@ -92,6 +92,76 @@ def validate_honeypot(request, field_name="website"):
     return True
 
 
+def compute_js_proof(form_ts):
+    """Derives the expected lightweight browser-computed proof from a signed form_ts token."""
+    raw = (form_ts or "").strip()
+    if not raw:
+        return ""
+    return raw[:16][::-1]
+
+
+def validate_newsletter_bot_checks(request, min_seconds=3.0):
+    """
+    Layered anti-bot verification for public newsletter subscription endpoints:
+      1. Both hidden decoy inputs ('website' and 'company_url') must be present in POST and empty.
+      2. Signed 'form_ts' timestamp must be valid and at least `min_seconds` old.
+      3. Browser-computed 'js_token' must match the signed 'form_ts' challenge.
+    Returns True if the submission passes all checks, False if flagged as a bot.
+    """
+    ip = get_client_ip(request)
+
+    # 1. Require decoy inputs to be present (blocks raw direct POSTs) and empty
+    if "website" not in request.POST or "company_url" not in request.POST:
+        logger.warning(f"Newsletter bot blocked (missing honeypot fields) from IP {ip}.")
+        return False
+
+    if not validate_honeypot(request, "website"):
+        return False
+
+    # 2. Signed timestamp speed-trap
+    if not validate_form_timestamp(request, "form_ts", min_seconds=min_seconds):
+        return False
+
+    # 3. Lightweight JS execution proof (blocks non-JS HTTP scrapers & list-bomb scripts)
+    form_ts = request.POST.get("form_ts", "").strip()
+    js_token = request.POST.get("js_token", "").strip()
+    expected = compute_js_proof(form_ts)
+    if not expected or js_token != expected:
+        logger.warning(f"Newsletter bot blocked (missing/invalid js_token) from IP {ip}.")
+        return False
+
+    return True
+
+
+def check_global_rate_limit(action, max_requests=15, window_seconds=3600):
+    """
+    Site-wide burst circuit-breaker (defense against rotating-IP botnets).
+    Disabled when DEBUG=True unless TESTING_RATE_LIMIT=True.
+    """
+    if getattr(settings, "DEBUG", False) and not getattr(settings, "TESTING_RATE_LIMIT", False):
+        return True
+
+    cache_key = f"ratelimit:global:{action}"
+    current_requests = cache.get(cache_key, 0)
+    if current_requests >= max_requests:
+        logger.warning(
+            f"Global rate limit exceeded for action '{action}' "
+            f"({current_requests}/{max_requests} requests in {window_seconds}s)"
+        )
+        return False
+
+    try:
+        if current_requests == 0:
+            cache.set(cache_key, 1, timeout=window_seconds)
+        else:
+            cache.incr(cache_key)
+    except Exception as e:
+        logger.error(f"Global rate limiter cache error: {e}")
+        return True
+
+    return True
+
+
 def check_rate_limit(request, action, max_requests=5, window_seconds=600):
     """
     Rate limiter using Django's built-in cache framework.

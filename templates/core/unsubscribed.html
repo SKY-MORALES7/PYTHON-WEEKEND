@@ -44,6 +44,7 @@
           {% endif %}
         </p>
 
+        {% if token and email %}
         <div class="bg-shield-ice/20 border-2 border-dashed border-shield-navy/40 p-6 mb-8 text-center max-w-md mx-auto">
           <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider mb-3">
             Unsubscribed by accident?
@@ -51,17 +52,14 @@
           <form method="post" action="{% url 'core:newsletter_unsubscribe' %}">
             {% csrf_token %}
             <input type="hidden" name="action" value="resubscribe">
-            {% if email %}
             <input type="hidden" name="email" value="{{ email }}">
-            {% else %}
-            <input type="email" name="email" placeholder="Enter your email" required
-                   class="w-full px-3 py-2 border-2 border-shield-navy mb-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-shield-blue">
-            {% endif %}
+            <input type="hidden" name="token" value="{{ token }}">
             <button type="submit" class="btn-orange text-xs py-2 px-5 font-bold uppercase tracking-wider">
               Re-subscribe to Newsletter &raquo;
             </button>
           </form>
         </div>
+        {% endif %}
 
       {% elif status == "invalid" %}
         <!-- Invalid / Expired Token -->

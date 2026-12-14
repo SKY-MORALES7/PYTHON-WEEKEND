@@ -82,7 +82,14 @@ from subscribers.models import Subscriber
 from newsletter.models import Newsletter
 from .forms import ContactForm
 from .utils import send_contact_notifications, send_newsletter_welcome
-from .security import validate_honeypot, validate_form_timestamp, check_rate_limit
+from .security import (
+    check_global_rate_limit,
+    check_rate_limit,
+    generate_form_timestamp,
+    validate_form_timestamp,
+    validate_honeypot,
+    validate_newsletter_bot_checks,
+)
 
 
 def _footer_context():
@@ -219,6 +226,7 @@ class HomeView(View):
             "sponsors_total":        sponsors_total,
             "partners":              partners_list,
             "partners_total":        partners_total,
+            "newsletter_form_ts":    generate_form_timestamp(),
         }
         context.update(_footer_context())
         return render(request, self.template_name, context)
@@ -330,22 +338,38 @@ def handler500(request):
     return render(request, "500.html", status=500)
 
 
+def _is_valid_subscriber_email(email):
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+
+    if not email or len(email) > 254 or any(c in email for c in ("\r", "\n", " ")):
+        return False
+    try:
+        validate_email(email)
+        return True
+    except ValidationError:
+        return False
+
+
 class SubscribeView(View):
     def post(self, request):
-        # 1. Honeypot check
-        if not validate_honeypot(request, "website"):
-            referer = request.META.get('HTTP_REFERER')
-            return redirect(referer if referer else 'core:home')
+        referer = request.META.get("HTTP_REFERER")
+        redirect_target = referer if referer else "core:home"
 
-        # 2. Rate limit check (staff exempt)
-        is_allowed, _ = check_rate_limit(request, "newsletter_subscribe", max_requests=5, window_seconds=600)
-        if not is_allowed:
+        # 1. Layered anti-bot checks (strict honeypots + 3s signed timestamp + JS proof)
+        if not validate_newsletter_bot_checks(request, min_seconds=3.0):
+            # Silent drop: return neutral redirect without saving or sending email
+            messages.success(request, "Thanks for subscribing!")
+            return redirect(redirect_target)
+
+        # 2. Tighter per-IP rate limit (2/hour) + site-wide burst circuit-breaker (15/hour)
+        is_allowed, _ = check_rate_limit(request, "newsletter_subscribe", max_requests=2, window_seconds=3600)
+        if not is_allowed or not check_global_rate_limit("newsletter_subscribe", max_requests=15, window_seconds=3600):
             messages.error(request, "Too many requests. Please try again later.")
-            referer = request.META.get('HTTP_REFERER')
-            return redirect(referer if referer else 'core:home')
+            return redirect(redirect_target)
 
         email = request.POST.get("email", "").strip().lower()
-        if email and "@" in email:
+        if _is_valid_subscriber_email(email):
             subscriber = Subscriber.objects.filter(email__iexact=email).first()
             if not subscriber:
                 subscriber = Subscriber.objects.create(email=email, is_active=True)
@@ -360,12 +384,8 @@ class SubscribeView(View):
                 messages.info(request, "You're already subscribed to our newsletter!")
         else:
             messages.error(request, "Please provide a valid email address.")
-        
-        # Redirect back to where the user came from
-        referer = request.META.get('HTTP_REFERER')
-        if referer:
-            return redirect(referer)
-        return redirect('core:home')
+
+        return redirect(redirect_target)
 
 
 # ─── Phase 1 — New static pages ─────────────────────────────────────────────
@@ -487,18 +507,19 @@ class NewsletterView(View):
     template_name = "core/newsletter.html"
 
     def post(self, request):
-        # 1. Honeypot check
-        if not validate_honeypot(request, "website"):
+        # 1. Layered anti-bot checks (strict honeypots + 3s signed timestamp + JS proof)
+        if not validate_newsletter_bot_checks(request, min_seconds=3.0):
+            messages.success(request, "You're subscribed! Welcome to the Python Weekend Dispatch.")
             return redirect("core:newsletter")
 
-        # 2. Rate limit check (staff exempt)
-        is_allowed, _ = check_rate_limit(request, "newsletter_subscribe", max_requests=5, window_seconds=600)
-        if not is_allowed:
+        # 2. Tighter per-IP rate limit (2/hour) + site-wide burst circuit-breaker (15/hour)
+        is_allowed, _ = check_rate_limit(request, "newsletter_subscribe", max_requests=2, window_seconds=3600)
+        if not is_allowed or not check_global_rate_limit("newsletter_subscribe", max_requests=15, window_seconds=3600):
             messages.error(request, "Too many requests. Please try again later.")
             return redirect("core:newsletter")
 
         email = request.POST.get("email", "").strip().lower()
-        if email and "@" in email:
+        if _is_valid_subscriber_email(email):
             subscriber = Subscriber.objects.filter(email__iexact=email).first()
             if not subscriber:
                 subscriber = Subscriber.objects.create(email=email, is_active=True)
@@ -517,7 +538,10 @@ class NewsletterView(View):
 
     def get(self, request):
         past_editions = Newsletter.objects.filter(sent_at__isnull=False).order_by("-sent_at")
-        context = {"past_editions": past_editions}
+        context = {
+            "past_editions": past_editions,
+            "newsletter_form_ts": generate_form_timestamp(),
+        }
         context.update(_footer_context())
         return render(request, self.template_name, context)
 
@@ -525,7 +549,7 @@ class NewsletterView(View):
 class NewsletterUnsubscribeView(View):
     """
     Handles 1-click unsubscribe links embedded in all dispatch emails,
-    plus self-service re-subscription.
+    plus token-verified self-service re-subscription for existing subscribers only.
     """
     template_name = "core/unsubscribed.html"
 
@@ -538,7 +562,7 @@ class NewsletterUnsubscribeView(View):
         if target_token:
             email = verify_unsubscribe_token(target_token)
             if email:
-                updated_count = Subscriber.objects.filter(email__iexact=email).update(is_active=False)
+                Subscriber.objects.filter(email__iexact=email).update(is_active=False)
                 status = "success"
             else:
                 status = "invalid"
@@ -552,26 +576,45 @@ class NewsletterUnsubscribeView(View):
         return render(request, self.template_name, context)
 
     def post(self, request, token=None):
+        from .utils import generate_unsubscribe_token, verify_unsubscribe_token
+
+        is_allowed, _ = check_rate_limit(request, "newsletter_unsubscribe", max_requests=5, window_seconds=600)
+        if not is_allowed:
+            messages.error(request, "Too many requests. Please try again later.")
+            return redirect("core:newsletter_unsubscribe")
+
         action = request.POST.get("action", "").strip()
         email = request.POST.get("email", "").strip().lower()
 
-        if action == "resubscribe" and email and "@" in email:
-            sub = Subscriber.objects.filter(email__iexact=email).first()
-            if sub:
+        if action == "resubscribe":
+            # Prevent list-bombing backdoor: resubscribe requires a valid signed token
+            # matching an EXISTING subscriber record (never creates brand-new subscribers).
+            submitted_token = (token or request.POST.get("token", "")).strip()
+            verified_email = verify_unsubscribe_token(submitted_token) if submitted_token else None
+            if not verified_email or (email and verified_email.lower() != email):
+                messages.error(request, "Invalid or expired re-subscribe link. Please subscribe from the newsletter page.")
+                return redirect("core:newsletter")
+
+            sub = Subscriber.objects.filter(email__iexact=verified_email).first()
+            if not sub:
+                messages.error(request, "No existing subscription was found for that link. Please subscribe from the newsletter page.")
+                return redirect("core:newsletter")
+
+            if not sub.is_active:
                 sub.is_active = True
                 sub.save(update_fields=["is_active"])
-            else:
-                Subscriber.objects.create(email=email, is_active=True)
-            send_newsletter_welcome(email, request=request)
+                send_newsletter_welcome(verified_email, request=request)
             messages.success(request, "You have successfully re-subscribed! Welcome back to Python Weekend Dispatch.")
             return redirect("core:newsletter")
 
         # Manual email unsubscribe
-        if email and "@" in email:
-            Subscriber.objects.filter(email__iexact=email).update(is_active=False)
+        if _is_valid_subscriber_email(email):
+            updated = Subscriber.objects.filter(email__iexact=email).update(is_active=False)
+            resub_token = generate_unsubscribe_token(email) if updated else ""
             context = {
                 "email": email,
                 "status": "success",
+                "token": resub_token,
             }
             context.update(_footer_context())
             return render(request, self.template_name, context)

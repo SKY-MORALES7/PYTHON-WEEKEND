@@ -38,11 +38,27 @@ class NewsletterUnsubscribeTests(TestCase):
         self.assertFalse(self.sub.is_active)
 
     def test_resubscribe_reactivates_inactive_subscriber(self):
+        import time
+        from django.core.cache import cache
+        from django.core.signing import dumps
+        from core.security import FORM_TIMESTAMP_SALT, compute_js_proof
+
+        cache.clear()
         self.sub.is_active = False
         self.sub.save()
 
+        aged_ts = dumps(time.time() - 5.0, salt=FORM_TIMESTAMP_SALT)
         with patch("core.views.send_newsletter_welcome") as mock_welcome:
-            response = self.client.post("/newsletter/", {"email": "reader@example.com"})
+            response = self.client.post(
+                "/newsletter/",
+                {
+                    "email": "reader@example.com",
+                    "website": "",
+                    "company_url": "",
+                    "form_ts": aged_ts,
+                    "js_token": compute_js_proof(aged_ts),
+                },
+            )
             self.assertEqual(response.status_code, 302)
             mock_welcome.assert_called_once()
 
@@ -215,6 +231,109 @@ class FlatPageAdminSuperuserOnlyTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         fp = FlatPage.objects.get(url="/community-guidelines/")
         self.assertIn(Site.objects.get_current(), fp.sites.all())
+
+
+@override_settings(ALLOWED_HOSTS=["*"], DEBUG=False)
+class NewsletterAntiBotTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def _aged_payload(self, email="human@example.com", age_seconds=5.0, **overrides):
+        import time
+        from django.core.signing import dumps
+        from core.security import FORM_TIMESTAMP_SALT, compute_js_proof
+
+        ts = dumps(time.time() - age_seconds, salt=FORM_TIMESTAMP_SALT)
+        payload = {
+            "email": email,
+            "website": "",
+            "company_url": "",
+            "form_ts": ts,
+            "js_token": compute_js_proof(ts),
+        }
+        payload.update(overrides)
+        return payload
+
+    @patch("core.views.send_newsletter_welcome")
+    def test_blocks_direct_post_missing_honeypots(self, mock_welcome):
+        from subscribers.models import Subscriber
+
+        resp = self.client.post("/subscribe/", {"email": "victim@lawfirm.com"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(Subscriber.objects.filter(email="victim@lawfirm.com").exists())
+        mock_welcome.assert_not_called()
+
+    @patch("core.views.send_newsletter_welcome")
+    def test_blocks_filled_honeypot_fields(self, mock_welcome):
+        from subscribers.models import Subscriber
+
+        for field in ("website", "company_url"):
+            payload = self._aged_payload(email=f"bot-{field}@example.com", **{field: "https://spam.biz"})
+            resp = self.client.post("/subscribe/", payload)
+            self.assertEqual(resp.status_code, 302)
+            self.assertFalse(Subscriber.objects.filter(email=f"bot-{field}@example.com").exists())
+        mock_welcome.assert_not_called()
+
+    @patch("core.views.send_newsletter_welcome")
+    def test_blocks_sub_3_second_speed_trap(self, mock_welcome):
+        from subscribers.models import Subscriber
+
+        payload = self._aged_payload(email="fastbot@example.com", age_seconds=0.4)
+        resp = self.client.post("/newsletter/", payload)
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(Subscriber.objects.filter(email="fastbot@example.com").exists())
+        mock_welcome.assert_not_called()
+
+    @patch("core.views.send_newsletter_welcome")
+    def test_blocks_missing_or_wrong_js_token(self, mock_welcome):
+        from subscribers.models import Subscriber
+
+        payload = self._aged_payload(email="nojs@example.com", js_token="wrongtoken")
+        resp = self.client.post("/subscribe/", payload)
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(Subscriber.objects.filter(email="nojs@example.com").exists())
+        mock_welcome.assert_not_called()
+
+    @patch("core.views.send_newsletter_welcome")
+    def test_allows_valid_human_subscribe_on_home_and_newsletter(self, mock_welcome):
+        from subscribers.models import Subscriber
+
+        resp1 = self.client.post("/subscribe/", self._aged_payload(email="alice@example.com"))
+        self.assertEqual(resp1.status_code, 302)
+        self.assertTrue(Subscriber.objects.filter(email="alice@example.com", is_active=True).exists())
+
+        resp2 = self.client.post("/newsletter/", self._aged_payload(email="bob@example.com"))
+        self.assertEqual(resp2.status_code, 302)
+        self.assertTrue(Subscriber.objects.filter(email="bob@example.com", is_active=True).exists())
+        self.assertEqual(mock_welcome.call_count, 2)
+
+    @patch("core.views.send_newsletter_welcome")
+    def test_unsubscribe_resubscribe_backdoor_blocked(self, mock_welcome):
+        from subscribers.models import Subscriber
+        from core.utils import generate_unsubscribe_token
+
+        # 1. Untokened resubscribe for brand-new victim email MUST be rejected
+        resp = self.client.post(
+            "/newsletter/unsubscribe/",
+            {"action": "resubscribe", "email": "victim@bank.com"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(Subscriber.objects.filter(email="victim@bank.com").exists())
+        mock_welcome.assert_not_called()
+
+        # 2. Valid signed token for an existing inactive subscriber MUST succeed
+        sub = Subscriber.objects.create(email="real@example.com", is_active=False)
+        tok = generate_unsubscribe_token(sub.email)
+        resp2 = self.client.post(
+            "/newsletter/unsubscribe/",
+            {"action": "resubscribe", "email": sub.email, "token": tok},
+        )
+        self.assertEqual(resp2.status_code, 302)
+        sub.refresh_from_db()
+        self.assertTrue(sub.is_active)
+        mock_welcome.assert_called_once()
+
 
 
 

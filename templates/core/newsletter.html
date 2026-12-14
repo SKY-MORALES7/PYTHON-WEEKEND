@@ -31,11 +31,16 @@
     </div>
     {% endif %}
 
-    <form action="{% url 'core:newsletter' %}" method="post" class="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-lg mx-auto">
+    <form action="{% url 'core:newsletter' %}" method="post" class="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-lg mx-auto" data-pw-newsletter-form="1">
       {% csrf_token %}
-      <div style="position:absolute; left:-9999px; top:-9999px; width:0; height:0; overflow:hidden;" aria-hidden="true">
-        <input type="text" name="website" tabindex="-1" autocomplete="off" />
+      <div style="position:absolute; left:-9999px; top:-9999px; width:1px; height:1px; overflow:hidden; opacity:0;" aria-hidden="true">
+        <label for="nl-website-hp">Website</label>
+        <input id="nl-website-hp" type="text" name="website" value="" tabindex="-1" autocomplete="new-password" />
+        <label for="nl-company-hp">Company URL</label>
+        <input id="nl-company-hp" type="text" name="company_url" value="" tabindex="-1" autocomplete="new-password" />
       </div>
+      <input type="hidden" name="form_ts" value="{{ newsletter_form_ts }}" />
+      <input type="hidden" name="js_token" value="" data-pw-challenge="{{ newsletter_form_ts }}" />
       <input type="email" name="email" placeholder="Enter your email address" required
              class="w-full sm:flex-1 px-4 py-3.5 bg-white text-shield-navy font-body font-medium text-base shadow-brutal-sm focus:outline-none focus:ring-2 focus:ring-shield-blue"
              style="border: 2.5px solid #16213e !important; box-shadow: 4px 4px 0px #16213e !important; flex: 1 1 auto; min-width: 0;" />
@@ -43,6 +48,20 @@
         Subscribe &raquo;
       </button>
     </form>
+    <script>
+      (function () {
+        var forms = document.querySelectorAll('form[data-pw-newsletter-form="1"]');
+        forms.forEach(function (f) {
+          var tok = f.querySelector('input[name="js_token"]');
+          if (!tok) return;
+          var ch = (tok.getAttribute('data-pw-challenge') || '').trim();
+          var proof = ch.slice(0, 16).split('').reverse().join('');
+          var setProof = function () { tok.value = proof; };
+          setProof();
+          f.addEventListener('submit', setProof);
+        });
+      })();
+    </script>
     <p class="mt-4 font-mono text-xs text-slate-100">We will not sell or share your email address for advertising. You can unsubscribe at any time.</p>
   </div>
 </section>
