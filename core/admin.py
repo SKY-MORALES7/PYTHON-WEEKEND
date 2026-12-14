@@ -2,6 +2,7 @@ from django.contrib import admin
 from django import forms
 from django.contrib.flatpages.admin import FlatPageAdmin as DefaultFlatPageAdmin
 from django.contrib.flatpages.models import FlatPage
+from django.contrib.sites.models import Site
 from .models import ContactMessage
 
 
@@ -51,7 +52,7 @@ class ContactMessageAdmin(admin.ModelAdmin):
 class CustomFlatPageForm(forms.ModelForm):
     class Meta:
         model = FlatPage
-        fields = "__all__"
+        exclude = ("sites",)
 
     def __init__(self, *args, **kwargs):
         self.request = kwargs.pop("request", None)
@@ -122,6 +123,32 @@ class CustomFlatPageForm(forms.ModelForm):
 class CustomFlatPageAdmin(DefaultFlatPageAdmin):
     form = CustomFlatPageForm
     view_on_site = False
+    list_filter = ("registration_required",)
+    fieldsets = (
+        (None, {"fields": ("url", "title", "content")}),
+        (
+            "Advanced options",
+            {
+                "classes": ("collapse",),
+                "fields": ("registration_required", "template_name"),
+            },
+        ),
+    )
+
+    def has_module_permission(self, request):
+        return bool(request.user and request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        return bool(request.user and request.user.is_superuser)
+
+    def has_change_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_superuser)
+
+    def has_delete_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_superuser)
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         Form = super().get_form(request, obj, change=change, **kwargs)
@@ -130,6 +157,11 @@ class CustomFlatPageAdmin(DefaultFlatPageAdmin):
                 f_kwargs["request"] = request
                 super().__init__(*f_args, **f_kwargs)
         return RequestAwareFlatPageForm
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not obj.sites.exists():
+            obj.sites.add(Site.objects.get_current(request))
 
 
 try:

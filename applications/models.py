@@ -517,14 +517,13 @@ class OrganizerApplication(models.Model):
         from coach.models import Coach
         from sponsors.models import Sponsor
         from partners.models import Partner
-        from django.contrib.flatpages.models import FlatPage
 
         logger = logging.getLogger(__name__)
 
         # Ensure "Organizers" group exists with permissions to specified models only
         organizer_group, _ = Group.objects.get_or_create(name="Organizers")
         models_to_grant = [
-            Coach, FlatPage, Event, EventCoach, EventSponsor, EventPhoto,
+            Coach, Event, EventCoach, EventSponsor, EventPhoto,
             Tutorial, Sponsor, Partner, Form, Question, Answer, EventApplication
         ]
         perms = []

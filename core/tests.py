@@ -167,3 +167,54 @@ class HomePageRestructureTests(TestCase):
         self.assertContains(resp5, "View All Sponsors")
 
 
+@override_settings(ALLOWED_HOSTS=["*"])
+class FlatPageAdminSuperuserOnlyTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User, Permission
+        from django.contrib.contenttypes.models import ContentType
+        from django.contrib.flatpages.models import FlatPage
+
+        self.superuser = User.objects.create_superuser(
+            username="superflat", email="superflat@example.com", password="Password123!"
+        )
+        self.organizer = User.objects.create_user(
+            username="orgflat", email="orgflat@example.com", password="Password123!",
+            is_staff=True, is_superuser=False,
+        )
+        # Even if raw model permissions exist on the staff user, admin must still block access
+        ct = ContentType.objects.get_for_model(FlatPage)
+        self.organizer.user_permissions.set(Permission.objects.filter(content_type=ct))
+
+    def test_organizer_cannot_access_flatpages_admin(self):
+        self.client.force_login(self.organizer)
+        resp = self.client.get("/admin/flatpages/flatpage/")
+        self.assertEqual(resp.status_code, 403)
+
+        add_resp = self.client.get("/admin/flatpages/flatpage/add/")
+        self.assertEqual(add_resp.status_code, 403)
+
+    def test_superuser_can_create_flatpage_with_site_auto_attached(self):
+        from django.contrib.flatpages.models import FlatPage
+        from django.contrib.sites.models import Site
+
+        self.client.force_login(self.superuser)
+        add_get = self.client.get("/admin/flatpages/flatpage/add/")
+        self.assertEqual(add_get.status_code, 200)
+        self.assertNotContains(add_get, 'name="sites"')
+
+        resp = self.client.post(
+            "/admin/flatpages/flatpage/add/",
+            {
+                "url": "/community-guidelines/",
+                "title": "Community Guidelines",
+                "content": "Be kind and welcoming.",
+                "registration_required": "",
+                "template_name": "",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        fp = FlatPage.objects.get(url="/community-guidelines/")
+        self.assertIn(Site.objects.get_current(), fp.sites.all())
+
+
+
