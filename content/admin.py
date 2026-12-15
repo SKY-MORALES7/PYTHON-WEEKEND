@@ -3,7 +3,7 @@ from django.db import models
 from django.urls import reverse
 from django.http import HttpResponseRedirect
 from django.utils.html import format_html
-from core.widgets import AdminImagePreviewWidget
+from core.widgets import ValidatedAdminImageField
 from .models import (
     BlogPost, BlogSection, Event,
     WebsiteContent, WebsiteMenus,
@@ -33,7 +33,7 @@ class BlogPostAdmin(admin.ModelAdmin):
     search_fields = ["title", "author"]
     inlines = [BlogSectionInline]
     formfield_overrides = {
-        models.ImageField: {"widget": AdminImagePreviewWidget},
+        models.ImageField: {"form_class": ValidatedAdminImageField},
     }
 
     fieldsets = (
@@ -237,7 +237,7 @@ class EventAdminForm(forms.ModelForm):
 class EventAdmin(admin.ModelAdmin):
     form = EventAdminForm
     formfield_overrides = {
-        models.ImageField: {"widget": AdminImagePreviewWidget},
+        models.ImageField: {"form_class": ValidatedAdminImageField},
     }
     list_display  = ["title", "start_date", "city", "country", "expected_attendees", "application_open", "published"]
     list_editable = ["published", "application_open"]
@@ -404,8 +404,11 @@ class PageContentAdmin(admin.ModelAdmin):
     list_display  = ["label", "value_preview", "content_type_badge", "updated_at"]
     search_fields = ["label", "value"]
     ordering      = ["key"]
-    readonly_fields = ["key", "label", "content_type", "hint_display", "image_preview"]
+    readonly_fields = ["key", "label", "content_type", "hint_display"]
     list_filter   = ["page"]
+    formfield_overrides = {
+        models.ImageField: {"form_class": ValidatedAdminImageField},
+    }
 
     def get_fieldsets(self, request, obj=None):
         base_info = (None, {
@@ -419,7 +422,7 @@ class PageContentAdmin(admin.ModelAdmin):
             return (
                 base_info,
                 ("Hero / Banner Image", {
-                    "fields": ("hint_display", "image_preview", "image"),
+                    "fields": ("hint_display", "image"),
                 }),
             )
         return (

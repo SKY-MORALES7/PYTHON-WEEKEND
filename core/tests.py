@@ -603,10 +603,13 @@ class AdminImagePreviewTests(TestCase):
         co = Coach.objects.create(name="Preview Coach", role="Mentor", photo=_make_img("co_prev.png"))
 
         try:
+            from content.models import PageContent
+            hero_row = PageContent.objects.get(key="home_hero_image")
             for url, expected_img in [
                 (f"/admin/sponsors/sponsor/{sp.pk}/change/", sp.logo.url),
                 (f"/admin/partners/partner/{pt.pk}/change/", pt.logo.url),
                 (f"/admin/coach/coach/{co.pk}/change/", co.photo.url),
+                (f"/admin/content/pagecontent/{hero_row.pk}/change/", None),
                 ("/admin/content/event/add/", None),
                 ("/admin/content/blogpost/add/", None),
                 ("/admin/applications/form/add/", None),
@@ -616,6 +619,7 @@ class AdminImagePreviewTests(TestCase):
                 self.assertEqual(resp.status_code, 200, f"Failed on {url}")
                 self.assertContains(resp, "pw-img-preview-wrap")
                 self.assertContains(resp, "admin_image_preview.js")
+                self.assertContains(resp, "Max file size: 8 MB.")
                 if expected_img:
                     self.assertContains(resp, expected_img)
 
@@ -627,6 +631,19 @@ class AdminImagePreviewTests(TestCase):
                 lresp = self.client.get(list_url)
                 self.assertEqual(lresp.status_code, 200, f"Failed on {list_url}")
                 self.assertContains(lresp, expected_img)
+
+            # Oversized (> 8 MB) upload must be rejected cleanly by Django form validation
+            buf = io.BytesIO()
+            Image.new("RGB", (20, 20), color=(255, 0, 0)).save(buf, format="PNG")
+            oversized_bytes = buf.getvalue() + (b"\x00" * (9 * 1024 * 1024))
+            oversized = SimpleUploadedFile("huge.png", oversized_bytes, content_type="image/png")
+            post_resp = self.client.post(
+                "/admin/sponsors/sponsor/add/",
+                {"name": "Huge Logo Sponsor", "tier": "gold", "active": "on", "logo": oversized},
+            )
+            self.assertEqual(post_resp.status_code, 200)
+            self.assertContains(post_resp, "Maximum allowed size is 8 MB.")
+            self.assertFalse(Sponsor.objects.filter(name="Huge Logo Sponsor").exists())
         finally:
             for f in (sp.logo, pt.logo, co.photo):
                 if f:

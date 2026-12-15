@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.db import models
-from core.widgets import AdminImagePreviewWidget
+from core.widgets import ValidatedAdminImageField
 from .models import Tutorial, TutorialSection
 
 class TutorialSectionInline(admin.StackedInline):
@@ -18,7 +18,7 @@ class TutorialAdmin(admin.ModelAdmin):
     search_fields = ["title"]
     inlines = [TutorialSectionInline]
     formfield_overrides = {
-        models.ImageField: {"widget": AdminImagePreviewWidget},
+        models.ImageField: {"form_class": ValidatedAdminImageField},
     }
 
     def get_changelist(self, request, **kwargs):

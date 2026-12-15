@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin
 from django.db import models
-from core.widgets import AdminImagePreviewWidget
+from core.widgets import ValidatedAdminImageField
 from .models import Form, Question, Answer, OrganizerApplication, EventApplication, PortalNotification
 from content.models import Event
 
@@ -372,7 +372,7 @@ class FormAdmin(admin.ModelAdmin):
     search_fields = ("event__title", "text_header")
     inlines = [QuestionInline]
     formfield_overrides = {
-        models.ImageField: {"widget": AdminImagePreviewWidget},
+        models.ImageField: {"form_class": ValidatedAdminImageField},
     }
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):

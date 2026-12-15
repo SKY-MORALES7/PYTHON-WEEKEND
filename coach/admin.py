@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.db import models
-from core.widgets import AdminImagePreviewWidget, render_admin_list_thumbnail
+from core.widgets import ValidatedAdminImageField, render_admin_list_thumbnail
 from .models import Coach
 
 @admin.register(Coach)
@@ -11,7 +11,7 @@ class CoachAdmin(admin.ModelAdmin):
     search_fields = ["name"]
     list_per_page = 25
     formfield_overrides = {
-        models.ImageField: {"widget": AdminImagePreviewWidget},
+        models.ImageField: {"form_class": ValidatedAdminImageField},
     }
 
     @admin.display(description="Photo")
