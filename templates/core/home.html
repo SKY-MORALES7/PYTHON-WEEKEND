@@ -54,7 +54,6 @@
 {% get_content "home_community_heading" as home_community_heading %}
 {% get_content "home_community_body" as home_community_body %}
 {% get_content "home_partners_heading" as home_partners_heading %}
-{% get_content "home_partners_badge" as home_partners_badge %}
 
 <!-- ═══════════════════════════════════════════════════════
      SECTION 1 — HERO (Full Background Image with Centered Text on Top)
@@ -284,26 +283,23 @@
           </p>
 
           {% if sponsors %}
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:1.5rem;">
             {% for sponsor in sponsors %}
             {% if sponsor.website %}
             <a href="{{ sponsor.website }}" target="_blank" rel="noopener sponsored" title="{{ sponsor.name }}"
-               class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all flex flex-col items-center justify-center min-h-[120px] text-center group">
+               class="inline-block group transition-all hover:translate-x-[2px] hover:translate-y-[2px]">
             {% else %}
-            <div title="{{ sponsor.name }}"
-                 class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal flex flex-col items-center justify-center min-h-[120px] text-center group">
+            <div title="{{ sponsor.name }}" class="inline-block group">
             {% endif %}
               {% if sponsor.logo %}
-              <img src="{{ sponsor.logo.url }}" alt="{{ sponsor.name }}" class="max-h-14 max-w-full object-contain grayscale group-hover:grayscale-0 transition-all mb-2" loading="lazy" />
+              <img src="{{ sponsor.logo.url }}" alt="{{ sponsor.name }}"
+                   class="grayscale group-hover:grayscale-0 transition-all"
+                   style="display:block; height:112px; width:auto; max-width:240px; object-fit:contain; border:2.5px solid #16213E; box-shadow:4px 4px 0 #16213E; border-radius:0;"
+                   loading="lazy" />
               {% else %}
-              <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider group-hover:text-shield-blue transition-colors">
+              <span class="font-display font-bold text-2xl text-shield-navy uppercase tracking-wider group-hover:text-shield-blue transition-colors inline-block"
+                    style="border:2.5px solid #16213E; box-shadow:4px 4px 0 #16213E; padding:0.75rem 1.25rem; background:#ffffff;">
                 {{ sponsor.name }}
-              </span>
-              {% endif %}
-              {% if sponsor.tier %}
-              <span class="font-mono text-[10px] font-bold uppercase tracking-widest mt-2 inline-block"
-                    style="{% if sponsor.tier == 'gold' %}background-color:#FFD43B;color:#16213E;{% elif sponsor.tier == 'platinum' %}background-color:#16213E;color:#FFFFFF;{% elif sponsor.tier == 'silver' %}background-color:#E2E8F0;color:#16213E;{% else %}background-color:#306998;color:#FFFFFF;{% endif %}border:1.5px solid #16213E;padding:0.15rem 0.6rem;box-shadow:2px 2px 0 #16213E;">
-                {{ sponsor.get_tier_display }}
               </span>
               {% endif %}
             {% if sponsor.website %}
@@ -450,9 +446,11 @@
             })();
           </script>
 
+          {% if blog_posts_total >= 4 %}
           <a href="{% url 'core:newsletter' %}" class="font-mono text-xs font-bold uppercase tracking-widest text-shield-navy hover:text-shield-blue block mb-2">
             See the Python Weekend Dispatch archives &raquo;
           </a>
+          {% endif %}
         </div>
       </div>
 
@@ -510,9 +508,8 @@
 <section id="home-partners" class="py-16 bg-shield-ice/20 border-b-2 border-shield-navy">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
     <div class="flex flex-col items-center mb-8">
-      <span class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight block mb-3">{{ home_partners_heading|default:"Our Partners" }}</span>
-      <h2 class="font-mono text-xs font-bold uppercase tracking-widest text-shield-navy bg-white px-3 py-1 border-2 border-shield-navy inline-block shadow-brutal-sm">
-        {{ home_partners_badge|default:"Empowered by Our Partners" }}
+      <h2 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight">
+        {{ home_partners_heading|default:"Our Partners" }}
       </h2>
     </div>
 

@@ -135,18 +135,18 @@ class MenuItemFallback:
 
 def _get_default_header_menu():
     return [
-        MenuItemFallback("Support Us", "#", [
-            MenuItemFallback("Support a Workshop", "/support/"),
-            MenuItemFallback("Our Partners", "/partners/"),
-            MenuItemFallback("Corporate Sponsorships", "/sponsors/"),
-        ]),
+        MenuItemFallback("Events", "/events/"),
         MenuItemFallback("Volunteer", "#", [
             MenuItemFallback("Organise a Workshop", "/applications/organize/"),
             MenuItemFallback("Become a Coach", "/coaches/"),
             MenuItemFallback("Contribute", "/contribute/"),
         ]),
         MenuItemFallback("Resources", "/resources/"),
-        MenuItemFallback("Events", "/events/"),
+        MenuItemFallback("Support Us", "#", [
+            MenuItemFallback("Support a Workshop", "/support/"),
+            MenuItemFallback("Our Partners", "/partners/"),
+            MenuItemFallback("Corporate Sponsorships", "/sponsors/"),
+        ]),
         MenuItemFallback("What's New?", "#", [
             MenuItemFallback("Our Blog", "/content/blog/"),
             MenuItemFallback("Newsletter", "/newsletter/"),
@@ -160,10 +160,7 @@ def _seed_header_menu_items_to_db():
         from content.models import WebsiteMenuItem
         if WebsiteMenuItem.objects.filter(position="header").exists():
             return
-        s1 = WebsiteMenuItem.objects.create(label="Support Us", url="#", position="header", order=1)
-        WebsiteMenuItem.objects.create(label="Support a Workshop", url="/support/", position="header", order=1, parent=s1)
-        WebsiteMenuItem.objects.create(label="Our Partners", url="/partners/", position="header", order=2, parent=s1)
-        WebsiteMenuItem.objects.create(label="Corporate Sponsorships", url="/sponsors/", position="header", order=3, parent=s1)
+        WebsiteMenuItem.objects.create(label="Events", url="/events/", position="header", order=1)
 
         s2 = WebsiteMenuItem.objects.create(label="Volunteer", url="#", position="header", order=2)
         WebsiteMenuItem.objects.create(label="Organise a Workshop", url="/applications/organize/", position="header", order=1, parent=s2)
@@ -171,7 +168,11 @@ def _seed_header_menu_items_to_db():
         WebsiteMenuItem.objects.create(label="Contribute", url="/contribute/", position="header", order=3, parent=s2)
 
         WebsiteMenuItem.objects.create(label="Resources", url="/resources/", position="header", order=3)
-        WebsiteMenuItem.objects.create(label="Events", url="/events/", position="header", order=4)
+
+        s4 = WebsiteMenuItem.objects.create(label="Support Us", url="#", position="header", order=4)
+        WebsiteMenuItem.objects.create(label="Support a Workshop", url="/support/", position="header", order=1, parent=s4)
+        WebsiteMenuItem.objects.create(label="Our Partners", url="/partners/", position="header", order=2, parent=s4)
+        WebsiteMenuItem.objects.create(label="Corporate Sponsorships", url="/sponsors/", position="header", order=3, parent=s4)
 
         s5 = WebsiteMenuItem.objects.create(label="What's New?", url="#", position="header", order=5)
         WebsiteMenuItem.objects.create(label="Our Blog", url="/content/blog/", position="header", order=1, parent=s5)

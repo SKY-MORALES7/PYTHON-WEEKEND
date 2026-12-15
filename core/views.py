@@ -187,8 +187,11 @@ class HomeView(View):
             total_countries = 1
 
         try:
-            blog_list = BlogPost.objects.filter(published=True).order_by("-published_at")[:3]
+            blog_qs = BlogPost.objects.filter(published=True).order_by("-published_at")
+            blog_posts_total = blog_qs.count()
+            blog_list = list(blog_qs[:3])
         except Exception:
+            blog_posts_total = 0
             blog_list = []
 
         try:
@@ -221,6 +224,7 @@ class HomeView(View):
             "upcoming_events":       upcoming_list,
             "upcoming_events_total": len(upcoming_list),
             "blog_posts":            blog_list,
+            "blog_posts_total":      blog_posts_total,
             "tutorials":             tutorials_list,
             "sponsors":              sponsors_list,
             "sponsors_total":        sponsors_total,

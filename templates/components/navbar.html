@@ -54,17 +54,7 @@
 
         {% empty %}
           <!-- Full fallback menu when database menu items are empty -->
-          <div class="relative group">
-            <button class="px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/10 border-2 border-transparent transition-colors flex items-center gap-1 font-bold">
-              Support Us
-              <svg class="w-3.5 h-3.5 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
-            </button>
-            <div class="absolute top-full left-0 mt-1 w-52 bg-white border-2 border-shield-navy shadow-brutal py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
-              <a href="/support/" class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold">Support a Workshop</a>
-              <a href="/partners/" class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold">Our Partners</a>
-              <a href="/sponsors/" class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold">Corporate Sponsorships</a>
-            </div>
-          </div>
+          <a href="/events/" class="px-3 py-2 text-shield-navy hover:text-shield-blue transition-colors font-bold">Events</a>
 
           <div class="relative group">
             <button class="px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/10 border-2 border-transparent transition-colors flex items-center gap-1 font-bold">
@@ -79,7 +69,18 @@
           </div>
 
           <a href="/resources/" class="px-3 py-2 text-shield-navy hover:text-shield-blue transition-colors font-bold">Resources</a>
-          <a href="/events/" class="px-3 py-2 text-shield-navy hover:text-shield-blue transition-colors font-bold">Events</a>
+
+          <div class="relative group">
+            <button class="px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/10 border-2 border-transparent transition-colors flex items-center gap-1 font-bold">
+              Support Us
+              <svg class="w-3.5 h-3.5 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="absolute top-full left-0 mt-1 w-52 bg-white border-2 border-shield-navy shadow-brutal py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
+              <a href="/support/" class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold">Support a Workshop</a>
+              <a href="/partners/" class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold">Our Partners</a>
+              <a href="/sponsors/" class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold">Corporate Sponsorships</a>
+            </div>
+          </div>
 
           <div class="relative group">
             <button class="px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/10 border-2 border-transparent transition-colors flex items-center gap-1 font-bold">
@@ -143,12 +144,7 @@
         {% endif %}
 
       {% empty %}
-        <div class="border-b border-shield-navy/10 pb-2">
-          <p class="px-3 pt-2 pb-1 text-xs font-bold text-shield-blue tracking-wider">Support Us</p>
-          <a href="/support/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Support a Workshop</a>
-          <a href="/partners/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Our Partners</a>
-          <a href="/sponsors/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Corporate Sponsorships</a>
-        </div>
+        <a href="/events/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors border-b border-shield-navy/10">Events</a>
 
         <div class="border-b border-shield-navy/10 pb-2">
           <p class="px-3 pt-2 pb-1 text-xs font-bold text-shield-blue tracking-wider">Volunteer</p>
@@ -158,7 +154,13 @@
         </div>
 
         <a href="/resources/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors border-b border-shield-navy/10">Resources</a>
-        <a href="/events/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors border-b border-shield-navy/10">Events</a>
+
+        <div class="border-b border-shield-navy/10 pb-2">
+          <p class="px-3 pt-2 pb-1 text-xs font-bold text-shield-blue tracking-wider">Support Us</p>
+          <a href="/support/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Support a Workshop</a>
+          <a href="/partners/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Our Partners</a>
+          <a href="/sponsors/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Corporate Sponsorships</a>
+        </div>
 
         <div class="border-b border-shield-navy/10 pb-2">
           <p class="px-3 pt-2 pb-1 text-xs font-bold text-shield-blue tracking-wider">What's New?</p>

@@ -182,6 +182,46 @@ class HomePageRestructureTests(TestCase):
         self.assertEqual(resp5.status_code, 200)
         self.assertContains(resp5, "View All Sponsors")
 
+    def test_header_order_partners_badge_removed_and_dispatch_archive_threshold(self):
+        from content.models import BlogPost, WebsiteMenuItem
+
+        # Header menu seeded order: Events (#1), Volunteer (#2), Resources (#3), Support Us (#4)
+        resp0 = self.client.get("/")
+        self.assertEqual(resp0.status_code, 200)
+        html0 = resp0.content.decode("utf-8")
+
+        # Empowered by Our Partners removed
+        self.assertNotIn("Empowered by Our Partners", html0)
+
+        # Dispatch archives hidden when < 4 published blog posts
+        self.assertNotIn("See the Python Weekend Dispatch archives", html0)
+
+        # Check Events appears before Volunteer, Resources, and Support Us in navbar
+        nav_end = html0.index("</nav>")
+        nav_html = html0[:nav_end]
+        self.assertTrue(
+            nav_html.index("Events")
+            < nav_html.index("Volunteer")
+            < nav_html.index("Resources")
+            < nav_html.index("Support Us")
+        )
+        # Also verify DB WebsiteMenuItem orders match
+        ev_item = WebsiteMenuItem.objects.get(position="header", parent__isnull=True, label="Events")
+        sup_item = WebsiteMenuItem.objects.get(position="header", parent__isnull=True, label="Support Us")
+        self.assertEqual(ev_item.order, 1)
+        self.assertEqual(sup_item.order, 4)
+
+        # Create 3 published blog posts -> still hidden
+        for i in range(3):
+            BlogPost.objects.create(title=f"Post {i}", slug=f"post-{i}", published=True)
+        resp3 = self.client.get("/")
+        self.assertNotContains(resp3, "See the Python Weekend Dispatch archives")
+
+        # 4th published blog post -> archive link appears
+        BlogPost.objects.create(title="Post 4", slug="post-4", published=True)
+        resp4 = self.client.get("/")
+        self.assertContains(resp4, "See the Python Weekend Dispatch archives")
+
 
 @override_settings(ALLOWED_HOSTS=["*"])
 class FlatPageAdminSuperuserOnlyTests(TestCase):
