@@ -31,6 +31,8 @@
     </div>
     {% endif %}
 
+    <div class="pw-newsletter-feedback mb-6 max-w-lg mx-auto" aria-live="polite" style="display:none;"></div>
+
     <form action="{% url 'core:newsletter' %}" method="post" class="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-lg mx-auto" data-pw-newsletter-form="1">
       {% csrf_token %}
       <div style="position:absolute; left:-9999px; top:-9999px; width:1px; height:1px; overflow:hidden; opacity:0;" aria-hidden="true">
@@ -52,13 +54,73 @@
       (function () {
         var forms = document.querySelectorAll('form[data-pw-newsletter-form="1"]');
         forms.forEach(function (f) {
+          if (f.dataset.pwBound === '1') return;
+          f.dataset.pwBound = '1';
+
           var tok = f.querySelector('input[name="js_token"]');
-          if (!tok) return;
-          var ch = (tok.getAttribute('data-pw-challenge') || '').trim();
-          var proof = ch.slice(0, 16).split('').reverse().join('');
-          var setProof = function () { tok.value = proof; };
+          var setProof = function () {
+            if (!tok) return;
+            var ch = (tok.getAttribute('data-pw-challenge') || '').trim();
+            tok.value = ch.slice(0, 16).split('').reverse().join('');
+          };
           setProof();
-          f.addEventListener('submit', setProof);
+
+          f.addEventListener('submit', function (e) {
+            e.preventDefault();
+            setProof();
+
+            var feedback = f.previousElementSibling;
+            if (!feedback || !feedback.classList.contains('pw-newsletter-feedback')) {
+              feedback = f.parentElement && f.parentElement.querySelector('.pw-newsletter-feedback');
+            }
+            var btn = f.querySelector('button[type="submit"]');
+            var emailInput = f.querySelector('input[name="email"]');
+            var origHtml = btn ? btn.innerHTML : '';
+
+            if (btn) {
+              btn.disabled = true;
+              btn.textContent = 'Subscribing...';
+            }
+
+            var renderBanner = function (level, text) {
+              if (!feedback) return;
+              var bg = '#dcfce7', fg = '#14532d';
+              if (level === 'error') { bg = '#fee2e2'; fg = '#7f1d1d'; }
+              else if (level === 'info') { bg = '#dbeafe'; fg = '#1e3a8a'; }
+              feedback.innerHTML = '';
+              var box = document.createElement('div');
+              box.style.cssText = 'padding:0.75rem 1rem;border:2px solid #16213e;box-shadow:3px 3px 0 #16213e;font-family:monospace;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;background:' + bg + ';color:' + fg + ';';
+              box.textContent = text;
+              feedback.appendChild(box);
+              feedback.style.display = 'block';
+            };
+
+            fetch(f.action, {
+              method: 'POST',
+              body: new FormData(f),
+              headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+              },
+              credentials: 'same-origin'
+            })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+              renderBanner(data.level || (data.ok ? 'success' : 'error'), data.message || "You're subscribed!");
+              if (data.ok && emailInput) {
+                emailInput.value = '';
+              }
+            })
+            .catch(function () {
+              renderBanner('error', 'Something went wrong. Please try again.');
+            })
+            .finally(function () {
+              if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+              }
+            });
+          });
         });
       })();
     </script>

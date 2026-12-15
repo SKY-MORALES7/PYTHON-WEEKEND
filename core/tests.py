@@ -382,6 +382,30 @@ class NewsletterAntiBotTests(TestCase):
         self.assertTrue(sub.is_active)
         mock_welcome.assert_called_once()
 
+    @patch("core.views.send_newsletter_welcome")
+    def test_ajax_subscribe_returns_json_without_page_reload(self, mock_welcome):
+        from subscribers.models import Subscriber
+
+        headers = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
+        resp = self.client.post("/subscribe/", self._aged_payload(email="ajaxuser@example.com"), **headers)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["level"], "success")
+        self.assertIn("Thanks for subscribing", data["message"])
+        self.assertTrue(Subscriber.objects.filter(email="ajaxuser@example.com", is_active=True).exists())
+        mock_welcome.assert_called_once()
+
+        # Duplicate AJAX submit returns info JSON
+        resp_dup = self.client.post("/subscribe/", self._aged_payload(email="ajaxuser@example.com"), **headers)
+        self.assertEqual(resp_dup.status_code, 200)
+        self.assertEqual(resp_dup.json()["level"], "info")
+
+        # Bot AJAX submit without honeypots/js_token is silently dropped without saving
+        resp_bot = self.client.post("/subscribe/", {"email": "ajaxbot@example.com"}, **headers)
+        self.assertEqual(resp_bot.status_code, 200)
+        self.assertFalse(Subscriber.objects.filter(email="ajaxbot@example.com").exists())
+
 
 @override_settings(ALLOWED_HOSTS=["*"])
 class WebsiteMenusAndContentLiveUpdateTests(TestCase):

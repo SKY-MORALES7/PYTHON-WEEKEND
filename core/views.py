@@ -362,6 +362,26 @@ def _is_valid_subscriber_email(email):
         return False
 
 
+def _is_ajax_request(request):
+    return (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "application/json" in (request.headers.get("Accept") or "")
+    )
+
+
+def _newsletter_response(request, redirect_target, level, text, ok=True, status=200):
+    if _is_ajax_request(request):
+        from django.http import JsonResponse
+        return JsonResponse({"ok": ok, "level": level, "message": text}, status=status)
+    if level == "success":
+        messages.success(request, text)
+    elif level == "info":
+        messages.info(request, text)
+    else:
+        messages.error(request, text)
+    return redirect(redirect_target)
+
+
 class SubscribeView(View):
     def post(self, request):
         referer = request.META.get("HTTP_REFERER")
@@ -369,15 +389,20 @@ class SubscribeView(View):
 
         # 1. Layered anti-bot checks (strict honeypots + 1s signed timestamp + JS proof)
         if not validate_newsletter_bot_checks(request, min_seconds=1.0, max_age=86400):
-            # Silent drop: return neutral redirect without saving or sending email
-            messages.success(request, "Thanks for subscribing!")
-            return redirect(redirect_target)
+            # Silent drop: return neutral response without saving or sending email
+            return _newsletter_response(request, redirect_target, "success", "Thanks for subscribing!", ok=True)
 
         # 2. Tighter per-IP rate limit (2/hour) + site-wide burst circuit-breaker (15/hour)
         is_allowed, _ = check_rate_limit(request, "newsletter_subscribe", max_requests=2, window_seconds=3600)
         if not is_allowed or not check_global_rate_limit("newsletter_subscribe", max_requests=15, window_seconds=3600):
-            messages.error(request, "Too many requests. Please try again later.")
-            return redirect(redirect_target)
+            return _newsletter_response(
+                request,
+                redirect_target,
+                "error",
+                "Too many requests. Please try again later.",
+                ok=False,
+                status=429,
+            )
 
         email = request.POST.get("email", "").strip().lower()
         if _is_valid_subscriber_email(email):
@@ -385,18 +410,41 @@ class SubscribeView(View):
             if not subscriber:
                 subscriber = Subscriber.objects.create(email=email, is_active=True)
                 send_newsletter_welcome(email, request=request)
-                messages.success(request, "Thanks for subscribing! Check your inbox for a welcome email.")
+                return _newsletter_response(
+                    request,
+                    redirect_target,
+                    "success",
+                    "Thanks for subscribing! Check your inbox for a welcome email.",
+                    ok=True,
+                )
             elif not subscriber.is_active:
                 subscriber.is_active = True
                 subscriber.save(update_fields=["is_active"])
                 send_newsletter_welcome(email, request=request)
-                messages.success(request, "Welcome back! Your subscription to Python Weekend Dispatch has been reactivated.")
+                return _newsletter_response(
+                    request,
+                    redirect_target,
+                    "success",
+                    "Welcome back! Your subscription to Python Weekend Dispatch has been reactivated.",
+                    ok=True,
+                )
             else:
-                messages.info(request, "You're already subscribed to our newsletter!")
-        else:
-            messages.error(request, "Please provide a valid email address.")
+                return _newsletter_response(
+                    request,
+                    redirect_target,
+                    "info",
+                    "You're already subscribed to our newsletter!",
+                    ok=True,
+                )
 
-        return redirect(redirect_target)
+        return _newsletter_response(
+            request,
+            redirect_target,
+            "error",
+            "Please provide a valid email address.",
+            ok=False,
+            status=400,
+        )
 
 
 # ─── Phase 1 — New static pages ─────────────────────────────────────────────
@@ -559,14 +607,25 @@ class NewsletterView(View):
     def post(self, request):
         # 1. Layered anti-bot checks (strict honeypots + 1s signed timestamp + JS proof)
         if not validate_newsletter_bot_checks(request, min_seconds=1.0, max_age=86400):
-            messages.success(request, "You're subscribed! Welcome to the Python Weekend Dispatch.")
-            return redirect("core:newsletter")
+            return _newsletter_response(
+                request,
+                "core:newsletter",
+                "success",
+                "You're subscribed! Welcome to the Python Weekend Dispatch.",
+                ok=True,
+            )
 
         # 2. Tighter per-IP rate limit (2/hour) + site-wide burst circuit-breaker (15/hour)
         is_allowed, _ = check_rate_limit(request, "newsletter_subscribe", max_requests=2, window_seconds=3600)
         if not is_allowed or not check_global_rate_limit("newsletter_subscribe", max_requests=15, window_seconds=3600):
-            messages.error(request, "Too many requests. Please try again later.")
-            return redirect("core:newsletter")
+            return _newsletter_response(
+                request,
+                "core:newsletter",
+                "error",
+                "Too many requests. Please try again later.",
+                ok=False,
+                status=429,
+            )
 
         email = request.POST.get("email", "").strip().lower()
         if _is_valid_subscriber_email(email):
@@ -574,17 +633,41 @@ class NewsletterView(View):
             if not subscriber:
                 subscriber = Subscriber.objects.create(email=email, is_active=True)
                 send_newsletter_welcome(email, request=request)
-                messages.success(request, "You're subscribed! Welcome to the Python Weekend Dispatch.")
+                return _newsletter_response(
+                    request,
+                    "core:newsletter",
+                    "success",
+                    "You're subscribed! Welcome to the Python Weekend Dispatch.",
+                    ok=True,
+                )
             elif not subscriber.is_active:
                 subscriber.is_active = True
                 subscriber.save(update_fields=["is_active"])
                 send_newsletter_welcome(email, request=request)
-                messages.success(request, "Welcome back! Your subscription to Python Weekend Dispatch has been reactivated.")
+                return _newsletter_response(
+                    request,
+                    "core:newsletter",
+                    "success",
+                    "Welcome back! Your subscription to Python Weekend Dispatch has been reactivated.",
+                    ok=True,
+                )
             else:
-                messages.info(request, "You're already subscribed to our newsletter!")
-        else:
-            messages.error(request, "Please provide a valid email address.")
-        return redirect("core:newsletter")
+                return _newsletter_response(
+                    request,
+                    "core:newsletter",
+                    "info",
+                    "You're already subscribed to our newsletter!",
+                    ok=True,
+                )
+
+        return _newsletter_response(
+            request,
+            "core:newsletter",
+            "error",
+            "Please provide a valid email address.",
+            ok=False,
+            status=400,
+        )
 
     def get(self, request):
         past_editions = Newsletter.objects.filter(sent_at__isnull=False).order_by("-sent_at")

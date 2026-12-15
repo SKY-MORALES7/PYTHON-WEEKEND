@@ -412,6 +412,8 @@
           </div>
           {% endif %}
 
+          <div class="pw-newsletter-feedback mb-4" aria-live="polite" style="display:none;"></div>
+
           <form action="{% url 'core:subscribe' %}" method="post" class="flex flex-col sm:flex-row gap-3 mb-4 items-center" data-pw-newsletter-form="1">
             {% csrf_token %}
             <div style="position:absolute; left:-9999px; top:-9999px; width:1px; height:1px; overflow:hidden; opacity:0;" aria-hidden="true">
@@ -424,7 +426,7 @@
             <input type="hidden" name="js_token" value="" data-pw-challenge="{{ newsletter_form_ts }}" />
             <input type="email" name="email" placeholder="enter your email address" required class="flex-1 w-full min-w-0 px-4 py-3.5 bg-white text-shield-navy font-body font-medium text-base border-2 border-shield-navy shadow-brutal-sm focus:outline-none focus:ring-2 focus:ring-shield-blue" style="border: 2px solid #16213e !important; box-shadow: 3px 3px 0px #16213e !important; flex: 1 1 auto; min-width: 0;" />
             <button type="submit" class="btn-brutal-inline group whitespace-nowrap">
-              <span class="font-display font-bold text-lg text-shield-navy uppercase tracking-wider">Subscribe</span>
+              <span class="pw-subscribe-label font-display font-bold text-lg text-shield-navy uppercase tracking-wider">Subscribe</span>
               <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
                 <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
                 <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
@@ -435,13 +437,70 @@
             (function () {
               var forms = document.querySelectorAll('form[data-pw-newsletter-form="1"]');
               forms.forEach(function (f) {
+                if (f.dataset.pwBound === '1') return;
+                f.dataset.pwBound = '1';
+
                 var tok = f.querySelector('input[name="js_token"]');
-                if (!tok) return;
-                var ch = (tok.getAttribute('data-pw-challenge') || '').trim();
-                var proof = ch.slice(0, 16).split('').reverse().join('');
-                var setProof = function () { tok.value = proof; };
+                var setProof = function () {
+                  if (!tok) return;
+                  var ch = (tok.getAttribute('data-pw-challenge') || '').trim();
+                  tok.value = ch.slice(0, 16).split('').reverse().join('');
+                };
                 setProof();
-                f.addEventListener('submit', setProof);
+
+                f.addEventListener('submit', function (e) {
+                  e.preventDefault();
+                  setProof();
+
+                  var feedback = f.previousElementSibling;
+                  if (!feedback || !feedback.classList.contains('pw-newsletter-feedback')) {
+                    feedback = f.parentElement && f.parentElement.querySelector('.pw-newsletter-feedback');
+                  }
+                  var btn = f.querySelector('button[type="submit"]');
+                  var label = f.querySelector('.pw-subscribe-label');
+                  var emailInput = f.querySelector('input[name="email"]');
+                  var origText = label ? label.textContent : '';
+
+                  if (btn) btn.disabled = true;
+                  if (label) label.textContent = 'Subscribing...';
+
+                  var renderBanner = function (level, text) {
+                    if (!feedback) return;
+                    var bg = '#dcfce7', fg = '#14532d';
+                    if (level === 'error') { bg = '#fee2e2'; fg = '#7f1d1d'; }
+                    else if (level === 'info') { bg = '#dbeafe'; fg = '#1e3a8a'; }
+                    feedback.innerHTML = '';
+                    var box = document.createElement('div');
+                    box.style.cssText = 'padding:0.75rem 1rem;border:2px solid #16213e;box-shadow:3px 3px 0 #16213e;font-family:monospace;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;background:' + bg + ';color:' + fg + ';';
+                    box.textContent = text;
+                    feedback.appendChild(box);
+                    feedback.style.display = 'block';
+                  };
+
+                  fetch(f.action, {
+                    method: 'POST',
+                    body: new FormData(f),
+                    headers: {
+                      'X-Requested-With': 'XMLHttpRequest',
+                      'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                  })
+                  .then(function (res) { return res.json(); })
+                  .then(function (data) {
+                    renderBanner(data.level || (data.ok ? 'success' : 'error'), data.message || 'Thanks for subscribing!');
+                    if (data.ok && emailInput) {
+                      emailInput.value = '';
+                    }
+                  })
+                  .catch(function () {
+                    renderBanner('error', 'Something went wrong. Please try again.');
+                  })
+                  .finally(function () {
+                    if (btn) btn.disabled = false;
+                    if (label) label.textContent = origText;
+                  });
+                });
               });
             })();
           </script>
