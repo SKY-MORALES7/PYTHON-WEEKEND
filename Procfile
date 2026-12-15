@@ -1,1 +1,1 @@
-web: gunicorn pythonweekend.wsgi:application
+web: gunicorn pythonweekend.wsgi:application --workers 2 --threads 4 --timeout 60 --max-requests 1000 --max-requests-jitter 100
