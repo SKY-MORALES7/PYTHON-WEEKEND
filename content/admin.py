@@ -330,13 +330,33 @@ class EventAdminForm(forms.ModelForm):
             if (self.is_bound and "workshop_type" in self.data)
             else (getattr(self.instance, "workshop_type", None) or "in_person")
         )
+        is_organizer_or_unbound = (not self.is_bound) or ("workshop_type" not in self.data)
+
         if effective_workshop_type != "remote" and "meeting_url" in self.fields:
-            if not self.is_bound or "workshop_type" not in self.data:
+            if is_organizer_or_unbound:
                 self.fields["meeting_url"].disabled = True
+                self.initial["meeting_url"] = ""
                 self.fields["meeting_url"].help_text = (
                     "Disabled because this workshop is set to In-Person. "
                     "Enter meeting URL if you chose to host this online."
                 )
+
+        if effective_workshop_type == "remote":
+            physical_fields = {
+                "location": "",
+                "venue_name": "",
+                "latitude": None,
+                "longitude": None,
+            }
+            if is_organizer_or_unbound:
+                for fname, empty_val in physical_fields.items():
+                    if fname in self.fields:
+                        self.fields[fname].disabled = True
+                        self.initial[fname] = empty_val
+                        self.fields[fname].help_text = (
+                            "Disabled because this workshop is hosted Online / Remote. "
+                            "Use Online meeting URL below instead."
+                        )
 
     def clean(self):
         cleaned_data = super().clean()
@@ -358,6 +378,22 @@ class EventAdminForm(forms.ModelForm):
                     "meeting_url": "Meeting URL can only be entered when the workshop is hosted Online / Remote."
                 })
             cleaned_data["meeting_url"] = ""
+        else:
+            field_errors = {}
+            if not self.fields["location"].disabled and (cleaned_data.get("location") or "").strip():
+                field_errors["location"] = "Physical location cannot be entered for an Online / Remote workshop."
+            if not self.fields["venue_name"].disabled and (cleaned_data.get("venue_name") or "").strip():
+                field_errors["venue_name"] = "Venue name cannot be entered for an Online / Remote workshop."
+            if not self.fields["latitude"].disabled and cleaned_data.get("latitude") is not None:
+                field_errors["latitude"] = "Latitude cannot be entered for an Online / Remote workshop."
+            if not self.fields["longitude"].disabled and cleaned_data.get("longitude") is not None:
+                field_errors["longitude"] = "Longitude cannot be entered for an Online / Remote workshop."
+            if field_errors:
+                raise ValidationError(field_errors)
+            cleaned_data["location"] = ""
+            cleaned_data["venue_name"] = ""
+            cleaned_data["latitude"] = None
+            cleaned_data["longitude"] = None
 
         if application_open and start_date and start_date < timezone.now():
             if self.instance and self.instance.pk:
@@ -395,7 +431,7 @@ class EventAdmin(admin.ModelAdmin):
     inlines = [EventPhotoInline, EventCoachInline, EventSponsorInline]
 
     class Media:
-        js = ("js/admin_event_slug.js",)
+        js = ("js/admin_event_fields.js",)
 
     filter_horizontal = ("co_organizers",)
 

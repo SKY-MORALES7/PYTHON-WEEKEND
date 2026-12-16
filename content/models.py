@@ -468,6 +468,16 @@ class Event(models.Model):
         if self.workshop_type != "remote" and (self.meeting_url or "").strip():
             errors["meeting_url"] = "Meeting URL can only be entered when the workshop is hosted Online / Remote."
 
+        if self.workshop_type == "remote":
+            if (self.location or "").strip():
+                errors["location"] = "Physical location cannot be entered for an Online / Remote workshop."
+            if (self.venue_name or "").strip():
+                errors["venue_name"] = "Venue name cannot be entered for an Online / Remote workshop."
+            if self.latitude is not None:
+                errors["latitude"] = "Latitude cannot be entered for an Online / Remote workshop."
+            if self.longitude is not None:
+                errors["longitude"] = "Longitude cannot be entered for an Online / Remote workshop."
+
         if errors:
             raise ValidationError(errors)
 

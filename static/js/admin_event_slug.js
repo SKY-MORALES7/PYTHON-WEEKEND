@@ -24,20 +24,30 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Lock / unlock Online Meeting URL input based on Workshop Type selection
+    // Lock / unlock Online Meeting URL vs physical Venue/Location/GPS fields based on Workshop Type
     var workshopTypeSelect = document.getElementById('id_workshop_type');
     var meetingUrlInput = document.getElementById('id_meeting_url');
-    if (workshopTypeSelect && meetingUrlInput) {
-        function syncMeetingUrlState() {
-            var isOnline = workshopTypeSelect.value === 'remote';
-            meetingUrlInput.disabled = !isOnline;
-            meetingUrlInput.style.opacity = isOnline ? '1' : '0.55';
-            meetingUrlInput.style.cursor = isOnline ? '' : 'not-allowed';
-            if (!isOnline) {
-                meetingUrlInput.value = '';
-            }
+    var physicalIds = ['id_location', 'id_venue_name', 'id_latitude', 'id_longitude'];
+
+    function setInputEnabled(el, enabled) {
+        if (!el) return;
+        el.disabled = !enabled;
+        el.style.opacity = enabled ? '1' : '0.55';
+        el.style.cursor = enabled ? '' : 'not-allowed';
+        if (!enabled) {
+            el.value = '';
         }
-        syncMeetingUrlState();
-        workshopTypeSelect.addEventListener('change', syncMeetingUrlState);
+    }
+
+    if (workshopTypeSelect) {
+        function syncWorkshopFieldsState() {
+            var isOnline = workshopTypeSelect.value === 'remote';
+            setInputEnabled(meetingUrlInput, isOnline);
+            physicalIds.forEach(function(id) {
+                setInputEnabled(document.getElementById(id), !isOnline);
+            });
+        }
+        syncWorkshopFieldsState();
+        workshopTypeSelect.addEventListener('change', syncWorkshopFieldsState);
     }
 });

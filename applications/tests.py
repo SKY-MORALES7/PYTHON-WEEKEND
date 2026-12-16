@@ -578,17 +578,27 @@ class ParticipantPortalTests(TestCase):
         online_event.published = True
         online_event.save()
 
-        # 2. In-Person EventAdminForm disables meeting_url and model clean() blocks meeting_url on in_person events
+        # 2. In-Person EventAdminForm disables meeting_url (keeping physical fields enabled),
+        #    while Online EventAdminForm disables location, venue_name, latitude, and longitude.
         in_person_form = EventAdminForm(instance=self.event)
         self.assertTrue(in_person_form.fields["meeting_url"].disabled)
+        for phys_field in ("location", "venue_name", "latitude", "longitude"):
+            self.assertFalse(in_person_form.fields[phys_field].disabled)
 
         online_form = EventAdminForm(instance=online_event)
         self.assertFalse(online_form.fields["meeting_url"].disabled)
+        for phys_field in ("location", "venue_name", "latitude", "longitude"):
+            self.assertTrue(online_form.fields[phys_field].disabled)
 
         self.event.meeting_url = "https://zoom.us/j/123456789"
         with self.assertRaises(ValidationError):
             self.event.clean()
         self.event.meeting_url = ""
+
+        online_event.venue_name = "Physical Hall"
+        with self.assertRaises(ValidationError):
+            online_event.clean()
+        online_event.venue_name = ""
 
         # 3. In-Person attendee pass & home card NEVER render online button or pending link text
         participant = User.objects.create_user(
