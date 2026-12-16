@@ -5,7 +5,7 @@
 <div class="pw-page-head">
   <div>
     <span class="pw-tag pw-blue-tag">Attendee Workspace</span>
-    <h1 class="pw-title">Welcome back, {{ request.user.first_name|default:request.user.username }}!</h1>
+    <h1 class="pw-title">Welcome{% if not is_first_visit %} back{% endif %}, {{ request.user.first_name|default:request.user.username }}!</h1>
     <p class="pw-subtitle">Track your workshop applications, access event schedules, and prepare for Python Weekend.</p>
   </div>
   <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
@@ -25,10 +25,11 @@
         Applied {{ item.app.created_at|date:"M d, Y" }}
       </div>
     </div>
+    {% if item.is_passed %}
     <div style="display:flex; gap:.45rem; flex-wrap:wrap;">
-      {% if item.is_passed %}<span class="pw-tag pw-passed">Past Event</span>{% endif %}
-      <span class="pw-tag pw-{{ item.app.status }}">{{ item.app.get_status_display }}</span>
+      <span class="pw-tag pw-passed">Past Event</span>
     </div>
+    {% endif %}
   </div>
 
   {% if item.app.status == "approved" %}

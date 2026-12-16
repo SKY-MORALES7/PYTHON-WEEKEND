@@ -98,16 +98,20 @@ class ParticipantPortalTests(TestCase):
         self.assertEqual(bad_login.status_code, 200)
         self.assertContains(bad_login, "Incorrect username/email or password")
 
-        # Email login succeeds
+        # Email login succeeds (first-ever login shows "Welcome, Grace!" without "back")
         email_login = self.client.post("/portal/login/", {
             "username": "grace@example.com",
             "password": password,
         })
         self.assertEqual(email_login.status_code, 302)
         self.assertEqual(email_login["Location"], "/portal/")
+        first_dash = self.client.get("/portal/")
+        self.assertEqual(first_dash.status_code, 200)
+        self.assertContains(first_dash, "Welcome, Grace!")
+        self.assertNotContains(first_dash, "Welcome back, Grace!")
         self.client.logout()
 
-        # Username login also succeeds
+        # Username login also succeeds (subsequent login shows "Welcome back, Grace!")
         login_resp = self.client.post("/portal/login/", {
             "username": user.username,
             "password": password,
@@ -123,9 +127,11 @@ class ParticipantPortalTests(TestCase):
         # Dashboard and detail page show pass, schedule, and calendar export
         dash = self.client.get("/portal/")
         self.assertEqual(dash.status_code, 200)
+        self.assertContains(dash, "Welcome back, Grace!")
         self.assertContains(dash, "You are still using your temporary default password")
         self.assertContains(dash, "Python Weekend - Lagos")
-        self.assertContains(dash, "Approved")
+        self.assertContains(dash, "Your seat is confirmed")
+        self.assertNotContains(dash, "pw-approved")
         self.assertContains(dash, "Attendee Pass")
         self.assertContains(dash, "Add to Calendar")
         self.assertNotContains(dash, "(.ics)")
@@ -145,6 +151,7 @@ class ParticipantPortalTests(TestCase):
         self.assertContains(detail, "&larr; Back</a>")
         self.assertNotContains(detail, "Back to Dashboard")
         self.assertContains(detail, "Confirmed Attendee Pass")
+        self.assertNotContains(detail, "pw-approved")
         self.assertContains(detail, "Add to Calendar")
         self.assertNotContains(detail, "(.ics)")
         self.assertContains(detail, "Google Calendar")
@@ -153,10 +160,11 @@ class ParticipantPortalTests(TestCase):
         self.assertContains(detail, "Check in at the registration desk with your")
         self.assertContains(detail, "Python Setup")
 
-        # Per-event iCal download works and contains RFC 5545 event data
+        # Per-event iCal response opens inline (for iOS/mobile Calendar sheet) and contains RFC 5545 event data
         ical_resp = self.client.get(f"/portal/applications/{created_app.pk}/ical/")
         self.assertEqual(ical_resp.status_code, 200)
         self.assertIn("text/calendar", ical_resp["Content-Type"])
+        self.assertIn("inline;", ical_resp["Content-Disposition"])
         self.assertContains(ical_resp, "BEGIN:VCALENDAR")
         self.assertContains(ical_resp, "BEGIN:VEVENT")
         self.assertContains(ical_resp, "SUMMARY:Python Weekend - Lagos")
@@ -219,7 +227,8 @@ class ParticipantPortalTests(TestCase):
         resp = self.client.get("/applications/portal/")
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Python Weekend - Lagos")
-        self.assertContains(resp, "Approved")
+        self.assertContains(resp, "Your seat is confirmed")
+        self.assertNotContains(resp, "pw-approved")
 
     def test_no_account_before_approval_or_on_rejection(self):
         self.app.status = "rejected"

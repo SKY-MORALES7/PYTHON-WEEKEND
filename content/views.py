@@ -170,7 +170,7 @@ class EventICALView(View):
         cal_content = "\r\n".join(lines) + "\r\n"
 
         response = HttpResponse(cal_content, content_type="text/calendar; charset=utf-8")
-        response["Content-Disposition"] = 'attachment; filename="python-weekend-events.ics"'
+        response["Content-Disposition"] = 'inline; filename="python-weekend-events.ics"'
         return response
 
     @staticmethod

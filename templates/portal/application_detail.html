@@ -8,10 +8,11 @@
 
 <div class="pw-page-head">
   <div>
+    {% if is_passed %}
     <div style="display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:.4rem;">
-      <span class="pw-tag pw-{{ app.status }}">{{ app.get_status_display }}</span>
-      {% if is_passed %}<span class="pw-tag pw-passed">Past Event</span>{% endif %}
+      <span class="pw-tag pw-passed">Past Event</span>
     </div>
+    {% endif %}
     <h1 class="pw-title">{{ event.title|default:"Python Weekend Workshop" }}</h1>
     <p class="pw-subtitle">Submitted on {{ app.created_at|date:"F j, Y \a\t g:i A" }}</p>
   </div>

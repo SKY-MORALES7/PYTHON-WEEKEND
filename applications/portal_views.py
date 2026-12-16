@@ -75,12 +75,32 @@ class PortalLoginView(LoginView):
             return redirect("/portal/login/")
         return super().post(request, *args, **kwargs)
 
+    def form_valid(self, form):
+        user = form.get_user()
+        is_first_login = user.last_login is None
+        response = super().form_valid(form)
+        if is_first_login:
+            self.request.session["portal_first_visit_ts"] = timezone.now().timestamp()
+        else:
+            self.request.session.pop("portal_first_visit_ts", None)
+        return response
+
     def get_success_url(self):
         return self.get_redirect_url() or "/portal/"
 
 
 @approved_participant_required
 def dashboard(request):
+    first_visit_ts = request.session.get("portal_first_visit_ts")
+    is_first_visit = False
+    if request.user.last_login is None:
+        is_first_visit = True
+    elif first_visit_ts is not None:
+        try:
+            is_first_visit = (timezone.now().timestamp() - float(first_visit_ts)) < 7200
+        except (TypeError, ValueError):
+            is_first_visit = False
+
     applications = get_participant_applications(request.user)
     now = timezone.now()
 
@@ -108,6 +128,7 @@ def dashboard(request):
 
     return render(request, "portal/dashboard.html", {
         "active_nav": "dashboard",
+        "is_first_visit": is_first_visit,
         "items": items,
         "total_count": len(items),
         "approved_count": approved_count,
@@ -166,12 +187,33 @@ def _format_event_location(ev):
     return ", ".join(seen)
 
 
+def _fold_ical_line(line):
+    """Fold an iCalendar content line at <= 75 UTF-8 octets per RFC 5545 Section 3.1."""
+    if len(line.encode("utf-8")) <= 75:
+        return line
+    parts = []
+    current = ""
+    current_bytes = 0
+    for ch in line:
+        ch_bytes = len(ch.encode("utf-8"))
+        if current_bytes + ch_bytes > 75:
+            parts.append(current)
+            current = " " + ch
+            current_bytes = 1 + ch_bytes
+        else:
+            current += ch
+            current_bytes += ch_bytes
+    if current:
+        parts.append(current)
+    return "\r\n".join(parts)
+
+
 def _google_calendar_url(ev):
     if not ev or not ev.start_date:
         return ""
-    from datetime import timezone as dt_timezone
+    from datetime import timedelta, timezone as dt_timezone
     start_utc = ev.start_date.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    end_dt = ev.end_date or ev.start_date
+    end_dt = ev.end_date if (ev.end_date and ev.end_date > ev.start_date) else (ev.start_date + timedelta(hours=2))
     end_utc = end_dt.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     params = urlencode({
         "action": "TEMPLATE",
@@ -185,16 +227,17 @@ def _google_calendar_url(ev):
 
 @approved_participant_required
 def application_ical(request, pk):
-    """Download an RFC 5545 .ics calendar file for a participant's approved workshop."""
-    from datetime import timezone as dt_timezone
+    """Serve an RFC 5545 .ics calendar entry inline so mobile/iOS browsers open the native Calendar sheet."""
+    from datetime import timedelta, timezone as dt_timezone
 
     app = get_participant_applications(request.user).filter(pk=pk).first()
     if app is None or not app.event or not app.event.start_date:
         raise Http404("Event calendar entry not found.")
 
     ev = app.event
+    end_dt = ev.end_date if (ev.end_date and ev.end_date > ev.start_date) else (ev.start_date + timedelta(hours=2))
     dtstart = ev.start_date.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    dtend = (ev.end_date or ev.start_date).astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    dtend = end_dt.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     dtstamp = timezone.now().astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     location = _format_event_location(ev)
     description = ev.description[:400] if ev.description else f"Python Weekend workshop — {ev.title}."
@@ -223,10 +266,10 @@ def application_ical(request, pk):
         "END:VEVENT",
         "END:VCALENDAR",
     ]
-    ics_body = "\r\n".join(lines) + "\r\n"
+    ics_body = "\r\n".join(_fold_ical_line(line) for line in lines) + "\r\n"
     filename = f"{ev.slug or f'python-weekend-{ev.pk}'}.ics"
     response = HttpResponse(ics_body, content_type="text/calendar; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Content-Disposition"] = f'inline; filename="{filename}"'
     return response
 
 
