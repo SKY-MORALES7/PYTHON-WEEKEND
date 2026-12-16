@@ -325,6 +325,19 @@ class EventAdminForm(forms.ModelForm):
                 "Applications are automatically closed because this event's start date has passed."
             )
 
+        effective_workshop_type = (
+            self.data.get("workshop_type")
+            if (self.is_bound and "workshop_type" in self.data)
+            else (getattr(self.instance, "workshop_type", None) or "in_person")
+        )
+        if effective_workshop_type != "remote" and "meeting_url" in self.fields:
+            if not self.is_bound or "workshop_type" not in self.data:
+                self.fields["meeting_url"].disabled = True
+                self.fields["meeting_url"].help_text = (
+                    "Disabled because this workshop is set to In-Person. "
+                    "Enter meeting URL if you chose to host this online."
+                )
+
     def clean(self):
         cleaned_data = super().clean()
         start_date = cleaned_data.get("start_date")
@@ -336,6 +349,15 @@ class EventAdminForm(forms.ModelForm):
 
         if start_date and end_date and end_date < start_date:
             raise ValidationError({"end_date": "End date cannot be earlier than start date."})
+
+        workshop_type = cleaned_data.get("workshop_type") or getattr(self.instance, "workshop_type", "in_person")
+        meeting_url = (cleaned_data.get("meeting_url") or "").strip()
+        if workshop_type != "remote":
+            if meeting_url:
+                raise ValidationError({
+                    "meeting_url": "Meeting URL can only be entered when the workshop is hosted Online / Remote."
+                })
+            cleaned_data["meeting_url"] = ""
 
         if application_open and start_date and start_date < timezone.now():
             if self.instance and self.instance.pk:
@@ -365,10 +387,10 @@ class EventAdmin(admin.ModelAdmin):
     formfield_overrides = {
         models.ImageField: {"form_class": ValidatedAdminImageField},
     }
-    list_display  = ["title", "start_date", "city", "country", "expected_attendees", "application_open", "published"]
+    list_display  = ["title", "workshop_type", "start_date", "city", "country", "expected_attendees", "application_open", "published"]
     list_editable = ["published", "application_open"]
     prepopulated_fields = {"slug": ("title",)}
-    list_filter  = ["published", "application_open", "country"]
+    list_filter  = ["published", "application_open", "workshop_type", "country"]
     search_fields = ["title", "city", "location", "country"]
     inlines = [EventPhotoInline, EventCoachInline, EventSponsorInline]
 
@@ -382,7 +404,7 @@ class EventAdmin(admin.ModelAdmin):
             "fields": ("title", "slug", "tagline", "image", "published", "owner", "co_organizers")
         }),
         ("Dates & Location", {
-            "fields": ("start_date", "end_date", "location", "venue_name", "city", "country")
+            "fields": ("workshop_type", "start_date", "end_date", "location", "venue_name", "meeting_url", "city", "country")
         }),
         ("Map Coordinates", {
             "fields": ("latitude", "longitude"),
@@ -432,7 +454,7 @@ class EventAdmin(admin.ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         ro = list(super().get_readonly_fields(request, obj))
         if not request.user.is_superuser:
-            ro.append("owner")
+            ro.extend(["owner", "workshop_type"])
         return ro
 
     def get_queryset(self, request):

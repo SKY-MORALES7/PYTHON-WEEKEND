@@ -521,3 +521,120 @@ class ParticipantPortalTests(TestCase):
         self.assertEqual(self.client.get("/admin/applications/portalnotification/").status_code, 403)
         self.client.login(username="super_notif", password="StrongPass123!")
         self.assertEqual(self.client.get("/admin/applications/portalnotification/").status_code, 200)
+
+    def test_browser_timezone_middleware_and_africa_lagos_fallback(self):
+        from datetime import datetime, timezone as dt_timezone
+
+        tz_event = Event.objects.create(
+            title="Python Weekend - Timezone Check",
+            slug="pw-tz-check",
+            published=True,
+            start_date=datetime(2026, 12, 18, 8, 0, tzinfo=dt_timezone.utc),  # 09:00 WAT / 03:00 EST
+            end_date=datetime(2026, 12, 18, 14, 0, tzinfo=dt_timezone.utc),   # 15:00 WAT / 09:00 EST
+        )
+
+        # 1. Default fallback (no pw_tz cookie): Africa/Lagos (UTC+1 year-round, WAT)
+        resp_default = self.client.get(f"/content/events/{tz_event.slug}/")
+        self.assertEqual(resp_default.status_code, 200)
+        self.assertContains(resp_default, "9:00 AM – 3:00 PM WAT")
+
+        # 2. Visitor/Admin in America (pw_tz=America%2FNew_York): converts to 3:00 AM – 9:00 AM EST
+        self.client.cookies["pw_tz"] = "America%2FNew_York"
+        resp_us = self.client.get(f"/content/events/{tz_event.slug}/")
+        self.assertEqual(resp_us.status_code, 200)
+        self.assertContains(resp_us, "3:00 AM – 9:00 AM EST")
+
+        # 3. Malicious or unknown cookie value safely falls back to Africa/Lagos without 500
+        self.client.cookies["pw_tz"] = "../../etc/passwd"
+        resp_invalid = self.client.get(f"/content/events/{tz_event.slug}/")
+        self.assertEqual(resp_invalid.status_code, 200)
+        self.assertContains(resp_invalid, "9:00 AM – 3:00 PM WAT")
+
+    def test_online_vs_in_person_meeting_url_locking_and_portal_rendering(self):
+        from django.core.exceptions import ValidationError
+        from content.admin import EventAdminForm
+        from .models import OrganizerApplication
+
+        # 1. Approving a Remote organizer application sets workshop_type="remote" on the draft Event
+        org_app = OrganizerApplication.objects.create(
+            lead_first_name="Maya",
+            lead_last_name="Lin",
+            lead_email="maya_remote@example.com",
+            prerequisites_confirmed=True,
+            workshop_type="remote",
+            expected_attendees=40,
+            commitment_signed=True,
+            target_country="Nigeria",
+            target_state="Lagos",
+        )
+        before_mail = len(mail.outbox)
+        org_app.status = "approved"
+        org_app.save()
+        _wait_for_mail(before_mail + 1)
+
+        online_event = Event.objects.get(owner__email="maya_remote@example.com")
+        self.assertEqual(online_event.workshop_type, "remote")
+        self.assertTrue(online_event.is_online)
+        online_event.published = True
+        online_event.save()
+
+        # 2. In-Person EventAdminForm disables meeting_url and model clean() blocks meeting_url on in_person events
+        in_person_form = EventAdminForm(instance=self.event)
+        self.assertTrue(in_person_form.fields["meeting_url"].disabled)
+
+        online_form = EventAdminForm(instance=online_event)
+        self.assertFalse(online_form.fields["meeting_url"].disabled)
+
+        self.event.meeting_url = "https://zoom.us/j/123456789"
+        with self.assertRaises(ValidationError):
+            self.event.clean()
+        self.event.meeting_url = ""
+
+        # 3. In-Person attendee pass & home card NEVER render online button or pending link text
+        participant = User.objects.create_user(
+            "tunde", "tunde@example.com", "StrongPass123!", first_name="Tunde"
+        )
+        in_person_app = EventApplication.objects.create(
+            event=self.event, full_name="Tunde Bakare", email="tunde@example.com", status="approved"
+        )
+        self.client.login(username="tunde", password="StrongPass123!")
+        dash_ip = self.client.get("/portal/")
+        self.assertNotContains(dash_ip, "Join Online Workshop")
+        self.assertNotContains(dash_ip, "Meeting link will appear here")
+
+        pass_ip = self.client.get(f"/portal/applications/{in_person_app.pk}/")
+        self.assertContains(pass_ip, "Find Venue on Maps")
+        self.assertNotContains(pass_ip, "Join Online Workshop")
+        self.assertNotContains(pass_ip, "Meeting link will appear here")
+
+        # 4. Online event WITHOUT meeting_url yet -> shows pending message, hides map directions
+        online_app = EventApplication.objects.create(
+            event=online_event, full_name="Tunde Bakare", email="tunde@example.com", status="approved"
+        )
+        pass_online_pending = self.client.get(f"/portal/applications/{online_app.pk}/")
+        self.assertContains(pass_online_pending, "Meeting link will appear here before the workshop starts")
+        self.assertNotContains(pass_online_pending, "Find Venue on Maps")
+        self.assertNotContains(pass_online_pending, "Get Venue Directions")
+
+        # 5. Online event WITH meeting_url -> shows Join Online Workshop in portal & iCal, hidden on public page
+        secret_meet_url = "https://meet.google.com/abc-defg-hij"
+        online_event.meeting_url = secret_meet_url
+        online_event.save()
+
+        dash_online = self.client.get("/portal/")
+        self.assertContains(dash_online, "Join Online Workshop")
+        self.assertContains(dash_online, secret_meet_url)
+
+        pass_online_ready = self.client.get(f"/portal/applications/{online_app.pk}/")
+        self.assertContains(pass_online_ready, "Join Online Workshop")
+        self.assertContains(pass_online_ready, secret_meet_url)
+        self.assertNotContains(pass_online_ready, "Find Venue on Maps")
+
+        ical_online = self.client.get(f"/portal/applications/{online_app.pk}/ical/")
+        self.assertContains(ical_online, secret_meet_url)
+
+        public_online = self.client.get(f"/content/events/{online_event.slug}/")
+        self.assertEqual(public_online.status_code, 200)
+        self.assertContains(public_online, "Online Workshop Access")
+        self.assertNotContains(public_online, secret_meet_url)
+        self.assertNotContains(public_online, "Get Directions")

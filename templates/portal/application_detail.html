@@ -14,7 +14,7 @@
     </div>
     {% endif %}
     <h1 class="pw-title">{{ event.title|default:"Python Weekend Workshop" }}</h1>
-    <p class="pw-subtitle">Submitted on {{ app.created_at|date:"F j, Y \a\t g:i A" }}</p>
+    <p class="pw-subtitle">Submitted on {{ app.created_at|date:"F j, Y" }} at {{ app.created_at|time:"g:i A T" }}</p>
   </div>
   {% if event %}
   <a href="{% url 'content:event_detail' event.slug %}" class="pw-btn pw-btn-light">View Public Event Page &rarr;</a>
@@ -44,28 +44,42 @@
     </div>
     <div>
       <div class="pw-label" style="color:#94a3b8;">Time</div>
-      <strong style="color:#ffffff;">{{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A" }}{% endif %}</strong>
+      <strong style="color:#ffffff;">{{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}</strong>
     </div>
     <div>
       <div class="pw-label" style="color:#94a3b8;">Venue</div>
-      <strong style="color:#ffffff;">{{ event.venue_name|default:event.location|default:"To be announced" }}</strong>
+      <strong style="color:#ffffff;">{% if event.is_online %}{{ event.venue_name|default:"Online Workshop" }}{% else %}{{ event.venue_name|default:event.location|default:"To be announced" }}{% endif %}</strong>
     </div>
     <div>
-      <div class="pw-label" style="color:#94a3b8;">City / Country</div>
-      <strong style="color:#ffffff;">{{ event.city|default:"TBA" }}{% if event.country %}, {{ event.country }}{% endif %}</strong>
+      <div class="pw-label" style="color:#94a3b8;">{% if event.is_online %}Format{% else %}City / Country{% endif %}</div>
+      <strong style="color:#ffffff;">{% if event.is_online %}Online / Remote{% if event.country %} ({{ event.country }}){% endif %}{% else %}{{ event.city|default:"TBA" }}{% if event.country %}, {{ event.country }}{% endif %}{% endif %}</strong>
     </div>
   </div>
 
-  <div style="margin-top:1.25rem; display:flex; gap:.75rem; flex-wrap:wrap;">
-    {% if event.venue_name or event.location or event.latitude %}
-      {% if event.latitude and event.longitude %}
-        <a href="https://www.google.com/maps/dir/?api=1&destination={{ event.latitude }},{{ event.longitude }}" target="_blank" rel="noopener" class="pw-btn">
-          Get Venue Directions &rarr;
-        </a>
-      {% else %}
-        <a href="https://www.google.com/maps/search/?api=1&query={{ event.venue_name|urlencode }}+{{ event.location|urlencode }}+{{ event.city|urlencode }}" target="_blank" rel="noopener" class="pw-btn">
-          Find Venue on Maps &rarr;
-        </a>
+  <div style="margin-top:1.25rem; display:flex; gap:.75rem; flex-wrap:wrap; align-items:center;">
+    {% if event.is_online %}
+      {% if not is_passed %}
+        {% if event.meeting_url %}
+          <a href="{{ event.meeting_url }}" target="_blank" rel="noopener" class="pw-btn">
+            Join Online Workshop &nearr;
+          </a>
+        {% else %}
+          <span style="display:inline-flex; align-items:center; background:rgba(255,212,59,0.14); border:1.5px dashed #FFD43B; color:#FFD43B; font-family:'Martian Mono',monospace; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding:.58rem .95rem;">
+            Meeting link will appear here before the workshop starts
+          </span>
+        {% endif %}
+      {% endif %}
+    {% else %}
+      {% if event.venue_name or event.location or event.latitude %}
+        {% if event.latitude and event.longitude %}
+          <a href="https://www.google.com/maps/dir/?api=1&destination={{ event.latitude }},{{ event.longitude }}" target="_blank" rel="noopener" class="pw-btn">
+            Get Venue Directions &rarr;
+          </a>
+        {% else %}
+          <a href="https://www.google.com/maps/search/?api=1&query={{ event.venue_name|urlencode }}+{{ event.location|urlencode }}+{{ event.city|urlencode }}" target="_blank" rel="noopener" class="pw-btn">
+            Find Venue on Maps &rarr;
+          </a>
+        {% endif %}
       {% endif %}
     {% endif %}
     {% if event.start_date and not is_passed %}
@@ -106,11 +120,16 @@
 <!-- Workshop Prep Checklist -->
 <div class="pw-card pw-card-accent-yellow">
   <h2 style="font-family:'Barlow Semi Condensed',sans-serif; font-size:1.4rem; font-weight:800; text-transform:uppercase; margin:0 0 .75rem;">
-    Before You Arrive — Quick Prep Checklist
+    {% if event and event.is_online %}Before We Start — Online Workshop Checklist{% else %}Before You Arrive — Quick Prep Checklist{% endif %}
   </h2>
   <ul style="margin:0; padding-left:1.2rem; line-height:1.8; font-size:.94rem; font-weight:500;">
+    {% if event and event.is_online %}
+    <li>Make sure your <strong>laptop is charged</strong> and connected to a stable internet connection.</li>
+    <li>Join a few minutes early using the <strong>Join Online Workshop</strong> link on your pass above.</li>
+    {% else %}
     <li>Bring a fully charged <strong>laptop and power charger</strong>.</li>
     <li>Check in at the registration desk with your <strong>name or email</strong> (you can show this pass on your phone).</li>
+    {% endif %}
     <li>Preview the <a href="/resources/python-ai-tutorial/" style="color:#306998; font-weight:700; text-decoration:underline;">Python &amp; AI Workshop Tutorial</a> before the event day.</li>
     <li>Read the <a href="/code-of-conduct/" style="color:#306998; font-weight:700; text-decoration:underline;">Code of Conduct</a> so we keep Python Weekend welcoming for everyone.</li>
   </ul>

@@ -70,8 +70,11 @@ class EventApplication(models.Model):
         applicant_email = self.email
 
         ev = self.event
+        is_online_event = bool(ev and getattr(ev, "is_online", False))
+        meeting_url = (getattr(ev, "meeting_url", "") or "").strip() if is_online_event else ""
+
         venue_parts = []
-        if ev:
+        if ev and not is_online_event:
             if ev.venue_name:
                 venue_parts.append(ev.venue_name.strip())
             if ev.location and ev.location.strip() != (ev.venue_name or "").strip():
@@ -80,20 +83,27 @@ class EventApplication(models.Model):
                 venue_parts.append(ev.city.strip())
             if ev.country and ev.country.strip() not in (ev.location or ""):
                 venue_parts.append(ev.country.strip())
-        venue_display = ", ".join(venue_parts) if venue_parts else "To be announced"
+        if is_online_event:
+            venue_display = (ev.venue_name.strip() if (ev and ev.venue_name and ev.venue_name.strip()) else "Online Workshop")
+        else:
+            venue_display = ", ".join(venue_parts) if venue_parts else "To be announced"
 
         if ev and ev.start_date:
             from django.utils import timezone
-            start_local = timezone.localtime(ev.start_date)
+            from zoneinfo import ZoneInfo
+            default_tz = ZoneInfo(getattr(settings, "TIME_ZONE", "Africa/Lagos"))
+            start_local = timezone.localtime(ev.start_date, default_tz)
+            tz_abbr = start_local.strftime("%Z") or "WAT"
             date_display = start_local.strftime("%B %d, %Y")
-            time_display = start_local.strftime("%I:%M %p")
+            time_display = f"{start_local.strftime('%I:%M %p')} {tz_abbr}"
             if ev.end_date:
-                end_local = timezone.localtime(ev.end_date)
+                end_local = timezone.localtime(ev.end_date, default_tz)
+                end_tz_abbr = end_local.strftime("%Z") or tz_abbr
                 if end_local.date() == start_local.date():
-                    time_display = f"{start_local.strftime('%I:%M %p')} – {end_local.strftime('%I:%M %p')}"
+                    time_display = f"{start_local.strftime('%I:%M %p')} – {end_local.strftime('%I:%M %p')} {end_tz_abbr}"
                 else:
                     date_display = f"{start_local.strftime('%B %d, %Y')} – {end_local.strftime('%B %d, %Y')}"
-                    time_display = f"Starts at {start_local.strftime('%I:%M %p')}"
+                    time_display = f"Starts at {start_local.strftime('%I:%M %p')} {tz_abbr}"
         else:
             date_display = "To be announced"
             time_display = "To be announced"
@@ -148,15 +158,37 @@ class EventApplication(models.Model):
 
         if status == "approved":
             subject = f"Your application for {event_name} has been approved! 🎉"
+            if is_online_event:
+                meeting_line_text = (
+                    f"- Meeting Link: {meeting_url}\n"
+                    if meeting_url
+                    else "- Meeting Link: Will be posted in your Participant Portal before the workshop starts\n"
+                )
+                meeting_line_html = (
+                    f'<p style="margin: 6px 0 0 0;"><strong>Meeting Link:</strong> <a href="{escape(meeting_url)}" style="color: #0284c7; font-weight: bold;">{escape(meeting_url)}</a></p>'
+                    if meeting_url
+                    else '<p style="margin: 6px 0 0 0;"><strong>Meeting Link:</strong> Will appear in your Participant Portal before the workshop starts</p>'
+                )
+                closing_text = "We look forward to having you with us! Please make sure to join on time with your laptop ready."
+                closing_html = "We look forward to having you with us! Please ensure you join the online session on time with your laptop ready."
+                venue_label = "Format"
+            else:
+                meeting_line_text = ""
+                meeting_line_html = ""
+                closing_text = "We look forward to having you with us! Please make sure to arrive on time with your laptop."
+                closing_html = "We look forward to having you with us! Please ensure you arrive on time with your laptop and charger."
+                venue_label = "Venue"
+
             text_body = (
                 f"Hi {applicant_name},\n\n"
                 f"Congratulations! Your application to attend {event_name} has been APPROVED.\n\n"
                 f"Workshop Details:\n"
-                f"- Venue: {venue_display}\n"
+                f"- {venue_label}: {venue_display}\n"
                 f"- Date: {date_display}\n"
-                f"- Time: {time_display}\n\n"
+                f"- Time: {time_display}\n"
+                f"{meeting_line_text}\n"
                 f"{portal_text}"
-                f"We look forward to having you with us! Please make sure to arrive on time with your laptop.\n\n"
+                f"{closing_text}\n\n"
                 f"Best regards,\nThe {site_name} Team\n"
                 f"{site_url}\n"
             )
@@ -179,11 +211,11 @@ class EventApplication(models.Model):
               <p style="margin: 0 0 16px 0;">Congratulations! Your application to attend <strong>{escape(event_name)}</strong> has been <strong>approved</strong>.</p>
               <div style="background-color: #f8fafc; border-left: 4px solid #0284c7; padding: 14px 18px; margin: 18px 0; font-size: 14px; color: #16213e; line-height: 1.6;">
                 <p style="margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; font-size: 12px; color: #64748b; letter-spacing: 0.5px;">Workshop Details</p>
-                <p style="margin: 0 0 6px 0;"><strong>Venue:</strong> {escape(venue_display)}</p>
+                <p style="margin: 0 0 6px 0;"><strong>{venue_label}:</strong> {escape(venue_display)}</p>
                 <p style="margin: 0 0 6px 0;"><strong>Date:</strong> {escape(date_display)}</p>
-                <p style="margin: 0;"><strong>Time:</strong> {escape(time_display)}</p>
+                <p style="margin: 0;"><strong>Time:</strong> {escape(time_display)}</p>{meeting_line_html}
               </div>{portal_html}
-              <p style="margin: 0 0 16px 0;">We look forward to having you with us! Please ensure you arrive on time with your laptop and charger.</p>
+              <p style="margin: 0 0 16px 0;">{closing_html}</p>
               <p style="margin: 0;">Warm regards,<br><strong>The {site_name} Team</strong></p>
             </td>
           </tr>
@@ -627,10 +659,11 @@ class OrganizerApplication(models.Model):
         event = Event.objects.create(
             title=event_title,
             slug=event_slug,
+            workshop_type=self.workshop_type if self.workshop_type in ("in_person", "remote") else "in_person",
             start_date=timezone.now() + timezone.timedelta(days=60),
             end_date=timezone.now() + timezone.timedelta(days=62),
-            location=loc_str,
-            city=t_state or (prev_ev.city if prev_ev else "TBA"),
+            location="Online" if self.workshop_type == "remote" and not loc_str else loc_str,
+            city=t_state or (prev_ev.city if prev_ev else ("Online" if self.workshop_type == "remote" else "TBA")),
             country=t_country or "",
             owner=lead_user,
             expected_attendees=self.expected_attendees,

@@ -54,25 +54,32 @@
     </div>
     <div>
       <div class="pw-label">Time</div>
-      <strong>{% if item.event.start_date %}{{ item.event.start_date|time:"g:i A" }}{% if item.event.end_date %} – {{ item.event.end_date|time:"g:i A" }}{% endif %}{% else %}TBA{% endif %}</strong>
+      <strong>{% if item.event.start_date %}{{ item.event.start_date|time:"g:i A" }}{% if item.event.end_date %} – {{ item.event.end_date|time:"g:i A T" }}{% else %} {{ item.event.start_date|time:"T" }}{% endif %}{% else %}TBA{% endif %}</strong>
     </div>
     <div>
       <div class="pw-label">Venue</div>
-      <strong>{{ item.event.venue_name|default:item.event.location|default:"To be announced" }}</strong>
+      <strong>{% if item.event.is_online %}{{ item.event.venue_name|default:"Online Workshop" }}{% else %}{{ item.event.venue_name|default:item.event.location|default:"To be announced" }}{% endif %}</strong>
     </div>
     <div>
-      <div class="pw-label">Location</div>
-      <strong>{{ item.event.city|default:"TBA" }}{% if item.event.country %}, {{ item.event.country }}{% endif %}</strong>
+      <div class="pw-label">{% if item.event.is_online %}Format{% else %}Location{% endif %}</div>
+      <strong>{% if item.event.is_online %}Online / Remote{% if item.event.country %} ({{ item.event.country }}){% endif %}{% else %}{{ item.event.city|default:"TBA" }}{% if item.event.country %}, {{ item.event.country }}{% endif %}{% endif %}</strong>
     </div>
   </div>
   {% endif %}
 
-  <div style="margin-top:1.25rem; display:flex; flex-wrap:wrap; gap:.65rem;">
+  <div style="margin-top:1.25rem; display:flex; flex-wrap:wrap; align-items:center; gap:.65rem;">
     <a href="/portal/applications/{{ item.app.id }}/" class="pw-btn {% if item.app.status == 'approved' %}pw-btn-navy{% endif %}">
       {% if item.app.status == "approved" %}Open Event Pass &amp; Schedule &rarr;{% else %}View Application Details &rarr;{% endif %}
     </a>
+    {% if item.event and item.event.is_online and not item.is_passed %}
+      {% if item.event.meeting_url %}
+      <a href="{{ item.event.meeting_url }}" target="_blank" rel="noopener" class="pw-btn">Join Online Workshop &nearr;</a>
+      {% else %}
+      <span class="pw-tag pw-passed" style="padding:.55rem .85rem;">Meeting link will appear here before the workshop</span>
+      {% endif %}
+    {% endif %}
     {% if item.event and item.event.start_date and not item.is_passed %}
-    <a href="/portal/applications/{{ item.app.id }}/ical/" class="pw-btn">Add to Calendar</a>
+    <a href="/portal/applications/{{ item.app.id }}/ical/" class="pw-btn {% if item.event.is_online and item.event.meeting_url %}pw-btn-light{% endif %}">Add to Calendar</a>
     {% endif %}
   </div>
 </div>

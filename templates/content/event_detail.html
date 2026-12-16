@@ -32,9 +32,13 @@
     {% endif %}
     <div class="flex flex-wrap gap-3 font-mono text-xs font-bold uppercase tracking-wider text-white">
       <span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Date: {{ event.start_date|date:"l, F j, Y" }}{% if event.end_date %} — {{ event.end_date|date:"F j, Y" }}{% endif %}</span>
-      {% if event.start_date %}<span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A" }}{% endif %}</span>{% endif %}
+      {% if event.start_date %}<span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}</span>{% endif %}
+      {% if event.is_online %}
+      <span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Format: Online Workshop</span>
+      {% else %}
       {% if event.venue_name %}<span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Venue: {{ event.venue_name }}</span>{% endif %}
       {% if event.location %}<span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Location: {{ event.location }}</span>{% endif %}
+      {% endif %}
     </div>
   </div>
 </section>
@@ -42,7 +46,7 @@
 <!-- ── STICKY SECTION NAV ── -->
 <nav class="bg-white border-b-2.5 border-shield-navy sticky top-[70px] z-40 hidden sm:block">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-6 text-xs font-mono font-bold uppercase tracking-wider overflow-x-auto py-3">
-    {% if event.venue_name or event.location or event.city or event.latitude %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Venue</a>{% endif %}
+    {% if event.is_online %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Online Access</a>{% elif event.venue_name or event.location or event.city or event.latitude %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Venue</a>{% endif %}
     {% if event.description %}<a href="#about" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">About</a>{% endif %}
     {% if event_photos %}<a href="#gallery" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Gallery</a>{% endif %}
     {% if event.day1_schedule %}<a href="#schedule" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Schedule</a>{% endif %}
@@ -61,8 +65,35 @@
 <div class="bg-shield-ice/15 border-b-2.5 border-shield-navy">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-12 sm:space-y-14">
 
-    <!-- ── VENUE & DIRECTIONS ── -->
-    {% if event.venue_name or event.location or event.city or event.latitude %}
+    <!-- ── VENUE & DIRECTIONS / ONLINE ACCESS ── -->
+    {% if event.is_online %}
+    <section id="venue" class="pt-2">
+      <h2 class="header-stroke-blue font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight leading-none"
+          style="border-left: 5px solid #306998; padding-left: 1rem; margin-top: 1rem !important; margin-bottom: 1.25rem !important;">
+        Online Workshop Access
+      </h2>
+      <div class="bg-white border-2.5 border-shield-navy shadow-brutal overflow-hidden mt-3 p-6 sm:p-8">
+        <div class="flex items-start gap-4">
+          <span class="w-10 h-10 border-2 border-shield-navy bg-shield-ice flex items-center justify-center font-mono font-bold text-shield-navy shrink-0 shadow-brutal-sm text-xs">
+            LIVE
+          </span>
+          <div>
+            <p class="font-display font-bold text-shield-navy text-xl uppercase tracking-tight mb-1">
+              {{ event.venue_name|default:"Online / Live Remote Workshop" }}
+            </p>
+            <p class="font-body text-shield-navy text-sm font-semibold mb-2">
+              This workshop is hosted live online. Approved participants receive direct access to the meeting link inside their Participant Portal.
+            </p>
+            {% if event.start_date %}
+            <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-0.5 border border-shield-navy/30">
+              Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}
+            </p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
+    {% elif event.venue_name or event.location or event.city or event.latitude %}
     <section id="venue" class="pt-2">
       <h2 class="header-stroke-blue font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight leading-none"
           style="border-left: 5px solid #306998; padding-left: 1rem; margin-top: 1rem !important; margin-bottom: 1.25rem !important;">
@@ -92,7 +123,7 @@
               {% endif %}
               {% if event.start_date %}
               <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-0.5 border border-shield-navy/30">
-                Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A" }}{% endif %}
+                Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}
               </p>
               {% endif %}
             </div>

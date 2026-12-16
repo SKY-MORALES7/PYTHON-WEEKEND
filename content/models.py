@@ -263,6 +263,12 @@ from django.contrib.auth.models import User
 from coach.models import Coach
 from sponsors.models import Sponsor
 
+EVENT_WORKSHOP_TYPE_CHOICES = [
+    ("in_person", "In-Person"),
+    ("remote", "Online / Remote"),
+]
+
+
 class Event(models.Model):
     # ── Core ──────────────────────────────────────────────
     title = models.CharField(max_length=300)
@@ -277,12 +283,25 @@ class Event(models.Model):
     )
 
     # ── Dates & Location ──────────────────────────────────
+    workshop_type = models.CharField(
+        max_length=20,
+        choices=EVENT_WORKSHOP_TYPE_CHOICES,
+        default="in_person",
+        help_text="Workshop format selected for this event (In-Person or Online / Remote).",
+    )
     start_date = models.DateTimeField()
     end_date = models.DateTimeField()
     location = models.CharField(max_length=300, blank=True)
     venue_name = models.CharField(
         max_length=300, blank=True,
         help_text="e.g. Code Campus Nigeria, Floor 3"
+    )
+    meeting_url = models.URLField(
+        max_length=500,
+        blank=True,
+        default="",
+        verbose_name="Online meeting URL",
+        help_text="Enter meeting URL if you chose to host this online (e.g. Zoom, Google Meet, or Microsoft Teams link).",
     )
     city = models.CharField(max_length=200, blank=True)
     country = models.CharField(
@@ -400,6 +419,10 @@ class Event(models.Model):
         return self.title
 
     @property
+    def is_online(self):
+        return self.workshop_type == "remote"
+
+    @property
     def is_upcoming(self):
         if not getattr(self, "start_date", None):
             return False
@@ -441,6 +464,9 @@ class Event(models.Model):
 
         if self.start_date and self.end_date and self.end_date < self.start_date:
             errors["end_date"] = "The event end date cannot be before the start date."
+
+        if self.workshop_type != "remote" and (self.meeting_url or "").strip():
+            errors["meeting_url"] = "Meeting URL can only be entered when the workshop is hosted Online / Remote."
 
         if errors:
             raise ValidationError(errors)

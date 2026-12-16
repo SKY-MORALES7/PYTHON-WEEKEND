@@ -179,6 +179,8 @@ def _ical_escape(text):
 def _format_event_location(ev):
     if not ev:
         return ""
+    if getattr(ev, "is_online", False):
+        return (ev.meeting_url or "").strip() or "Online Workshop (join link in Participant Portal)"
     parts = [p.strip() for p in [ev.venue_name, ev.location, ev.city, ev.country] if p and p.strip()]
     seen = []
     for p in parts:
