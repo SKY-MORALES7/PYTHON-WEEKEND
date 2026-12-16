@@ -11,13 +11,6 @@ class BlogPost(models.Model):
     title = models.CharField(max_length=300)
     slug = models.SlugField(unique=True)
     excerpt = models.TextField(blank=True)
-    content = models.TextField(
-        blank=True,
-        help_text=(
-            "Legacy plain-text field — leave blank if you're using the "
-            "Sections below. If filled, it renders above any sections."
-        )
-    )
     cover_image = models.ImageField(upload_to="blog/", blank=True, null=True)
     author = models.CharField(max_length=200, blank=True)
     created_by = models.ForeignKey(
@@ -55,7 +48,7 @@ class BlogPost(models.Model):
     def get_email_preview(self, max_chars=300):
         """
         Return a clean 3-4 line plain-text preview for email alerts.
-        Priority: excerpt -> first paragraph of legacy content -> first section prose body.
+        Priority: excerpt -> first section prose body.
         """
         import html
         import re
@@ -68,8 +61,6 @@ class BlogPost(models.Model):
             return parts[0] if parts else ""
 
         raw_text = (self.excerpt or "").strip()
-        if not raw_text:
-            raw_text = _first_paragraph(self.content)
         if not raw_text and self.pk:
             for section in self.sections.order_by("order"):
                 candidate = _first_paragraph(section.body)

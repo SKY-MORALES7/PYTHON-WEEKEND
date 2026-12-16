@@ -346,7 +346,6 @@ class BlogPostEmailNotificationTests(TestCase):
             title="Intro to Python",
             slug="intro-to-python",
             excerpt="",
-            content="",
             published=False,
         )
         BlogSection.objects.create(
@@ -359,11 +358,6 @@ class BlogPostEmailNotificationTests(TestCase):
             post.get_email_preview(),
             "First paragraph from section body explaining Python basics.",
         )
-
-        # Legacy content takes priority over section body
-        post.content = "Legacy opening paragraph.\n\nLegacy second paragraph."
-        post.save()
-        self.assertEqual(post.get_email_preview(), "Legacy opening paragraph.")
 
         # Explicit excerpt takes highest priority and truncates cleanly at word boundary
         long_excerpt = " ".join(["Python"] * 80)
@@ -417,7 +411,6 @@ class BlogPostEmailNotificationTests(TestCase):
             "published_at_1": now.strftime("%H:%M:%S"),
             "notify_subscribers": "on",
             "excerpt": "",
-            "content": "",
             "sections-TOTAL_FORMS": "1",
             "sections-INITIAL_FORMS": "0",
             "sections-MIN_NUM_FORMS": "0",
@@ -592,3 +585,73 @@ class BlogPostEmailNotificationTests(TestCase):
             self.assertContains(admin_resp, "pw-img-preview-wrap")
             self.assertContains(admin_resp, "Max file size: 8 MB.")
             self.assertNotContains(admin_resp, "(renders as <h2>)")
+            self.assertNotContains(admin_resp, "Legacy content")
+
+    def test_created_by_hidden_for_organizers_and_home_sponsors_superadmin_only(self):
+        from sponsors.models import Sponsor
+        from .models import EventSponsor
+
+        organizer = User.objects.create_user(
+            "org_sponsor_user", "org_sp@example.com", "StrongPass123!", is_staff=True
+        )
+        sponsor_ct = ContentType.objects.get_for_model(Sponsor)
+        organizer.user_permissions.add(
+            *Permission.objects.filter(content_type=sponsor_ct)
+        )
+
+        # Organizer add sponsor form hides created_by dropdown
+        self.client.login(username="org_sponsor_user", password="StrongPass123!")
+        add_resp = self.client.get("/admin/sponsors/sponsor/add/")
+        self.assertEqual(add_resp.status_code, 200)
+        self.assertNotContains(add_resp, 'name="created_by"')
+
+        # Organizer submits a new sponsor -> created_by auto-set to organizer
+        post_resp = self.client.post(
+            "/admin/sponsors/sponsor/add/",
+            {
+                "name": "Local City Coffee Sponsor",
+                "website": "https://localcoffee.example.com",
+                "tagline": "Fueling Abuja workshops",
+                "tier": "community",
+                "active": "on",
+            },
+        )
+        self.assertEqual(post_resp.status_code, 302)
+        org_sponsor = Sponsor.objects.get(name="Local City Coffee Sponsor")
+        self.assertEqual(org_sponsor.created_by, organizer)
+
+        # Superadmin creates a global sponsor
+        super_sponsor = Sponsor.objects.create(
+            name="Global Super Sponsor",
+            tier="gold",
+            active=True,
+            created_by=self.superadmin,
+        )
+
+        # Attach organizer sponsor to a published event
+        ev = Event.objects.create(
+            title="Abuja Local Event",
+            slug="abuja-local-event",
+            start_date=timezone.now() + timezone.timedelta(days=10),
+            end_date=timezone.now() + timezone.timedelta(days=12),
+            published=True,
+        )
+        EventSponsor.objects.create(event=ev, sponsor=org_sponsor, order=0)
+
+        # Home page (as public visitor) shows superadmin sponsor ONLY (not organizer sponsor)
+        self.client.logout()
+        home_resp = self.client.get("/")
+        self.assertEqual(home_resp.status_code, 200)
+        self.assertContains(home_resp, "Global Super Sponsor")
+        self.assertNotContains(home_resp, "Local City Coffee Sponsor")
+
+        # Dedicated /sponsors/ page still shows BOTH sponsors
+        sp_resp = self.client.get("/sponsors/")
+        self.assertEqual(sp_resp.status_code, 200)
+        self.assertContains(sp_resp, "Global Super Sponsor")
+        self.assertContains(sp_resp, "Local City Coffee Sponsor")
+
+        # Event page shows the organizer sponsor attached to it
+        ev_resp = self.client.get(f"/content/events/{ev.slug}/")
+        self.assertEqual(ev_resp.status_code, 200)
+        self.assertContains(ev_resp, "Local City Coffee Sponsor")

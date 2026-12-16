@@ -68,7 +68,7 @@ from django.contrib import messages
 from django.views import View
 from django.utils import timezone
 from django.conf import settings
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 
 
 from django.contrib.flatpages.models import FlatPage
@@ -200,7 +200,10 @@ class HomeView(View):
             tutorials_list = []
 
         try:
-            sponsors_qs = Sponsor.objects.filter(active=True)
+            sponsors_qs = Sponsor.objects.filter(
+                Q(created_by__is_superuser=True) | Q(created_by__isnull=True),
+                active=True,
+            )
             sponsors_total = sponsors_qs.count()
             sponsors_list = list(sponsors_qs[:4])
         except Exception:

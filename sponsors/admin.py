@@ -74,12 +74,18 @@ class SponsorAdmin(admin.ModelAdmin):
             return True
         return obj.created_by_id == request.user.id
 
+    def get_exclude(self, request, obj=None):
+        exclude = list(super().get_exclude(request, obj) or [])
+        if not request.user.is_superuser and "created_by" not in exclude:
+            exclude.append("created_by")
+        return exclude
+
     def get_readonly_fields(self, request, obj=None):
         if not request.user.is_superuser and obj and obj.created_by_id != request.user.id:
-            return [f.name for f in self.model._meta.fields]
+            return [f.name for f in self.model._meta.fields if f.name != "created_by"]
         return super().get_readonly_fields(request, obj)
 
     def save_model(self, request, obj, form, change):
-        if not change and not obj.created_by:
+        if not change and (not request.user.is_superuser or not obj.created_by):
             obj.created_by = request.user
         super().save_model(request, obj, form, change)

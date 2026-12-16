@@ -64,14 +64,6 @@ class BlogPostAdmin(admin.ModelAdmin):
                 "(if left blank, the opening paragraph of the post is used automatically)."
             ),
         }),
-        ("Legacy content (optional)", {
-            "fields": ("content",),
-            "classes": ("collapse",),
-            "description": (
-                "Leave this blank and use the Sections below instead. "
-                "Only kept for backwards compatibility."
-            ),
-        }),
     )
 
     @admin.display(description="Subscribers Emailed", ordering="newsletter_notified_at")

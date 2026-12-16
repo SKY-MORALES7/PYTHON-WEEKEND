@@ -84,15 +84,6 @@
   <!-- ── BODY ── -->
   <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-14">
 
-    <!-- Legacy content field (backwards compat) -->
-    {% if post.content %}
-    <div class="section-body prose prose-sm max-w-none
-                prose-headings:font-display prose-headings:text-py-navy
-                prose-a:text-py-blue prose-code:text-py-blue">
-      {{ post.content|linebreaks }}
-    </div>
-    {% endif %}
-
     <!-- Sections -->
     {% for section in post.sections.all %}
     <div class="space-y-4">
