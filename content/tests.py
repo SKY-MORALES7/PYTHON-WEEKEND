@@ -308,3 +308,242 @@ class EventGalleryTests(TestCase):
 
         self.client.login(username="superblog", password="StrongPass123!")
         self.assertEqual(self.client.get("/admin/content/blogpost/").status_code, 200)
+
+
+class _SyncThread:
+    """Runs background email worker synchronously inside unit tests."""
+    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+        self._target = target
+        self._args = args
+        self._kwargs = kwargs or {}
+
+    def start(self):
+        if self._target:
+            self._target(*self._args, **self._kwargs)
+
+
+@override_settings(
+    ALLOWED_HOSTS=["*"],
+    EMAIL_ENABLED=True,
+    DEFAULT_FROM_EMAIL="Python Weekend <hello@pythonweekend.org>",
+    SITE_URL="https://pythonweekend.org",
+)
+class BlogPostEmailNotificationTests(TestCase):
+    def setUp(self):
+        from subscribers.models import Subscriber
+
+        self.superadmin = User.objects.create_superuser(
+            "blog_super", "super@pythonweekend.org", "StrongPass123!"
+        )
+        self.sub_alice = Subscriber.objects.create(email="alice@example.com", is_active=True)
+        self.sub_bob = Subscriber.objects.create(email="bob@example.com", is_active=True)
+        self.sub_inactive = Subscriber.objects.create(email="unsub@example.com", is_active=False)
+
+    def test_get_email_preview_priority_and_truncation(self):
+        from .models import BlogPost, BlogSection
+
+        post = BlogPost.objects.create(
+            title="Intro to Python",
+            slug="intro-to-python",
+            excerpt="",
+            content="",
+            published=False,
+        )
+        BlogSection.objects.create(
+            post=post,
+            order=0,
+            heading="Getting Started",
+            body="First paragraph from section body explaining Python basics.\n\nSecond paragraph should not be included.",
+        )
+        self.assertEqual(
+            post.get_email_preview(),
+            "First paragraph from section body explaining Python basics.",
+        )
+
+        # Legacy content takes priority over section body
+        post.content = "Legacy opening paragraph.\n\nLegacy second paragraph."
+        post.save()
+        self.assertEqual(post.get_email_preview(), "Legacy opening paragraph.")
+
+        # Explicit excerpt takes highest priority and truncates cleanly at word boundary
+        long_excerpt = " ".join(["Python"] * 80)
+        post.excerpt = f"<p>{long_excerpt}</p>"
+        post.save()
+        preview = post.get_email_preview(max_chars=60)
+        self.assertTrue(preview.endswith("…"))
+        self.assertLessEqual(len(preview), 61)
+        self.assertNotIn("<p>", preview)
+
+    def test_format_blog_post_email_text_only_and_underlined_read_more(self):
+        from core.utils import format_blog_post_email
+
+        subject, text_msg, html_msg = format_blog_post_email(
+            title="Building Your First Django App",
+            preview_text="Learn how to build and deploy a Django project in one weekend.",
+            post_url="https://pythonweekend.org/content/blog/first-django-app/",
+            unsubscribe_url="https://pythonweekend.org/newsletter/unsubscribe/tok123/",
+            author="Python Weekend Team",
+            published_date_str="December 16, 2026",
+        )
+        self.assertIn("New Blog Post: Building Your First Django App", subject)
+        self.assertIn("https://pythonweekend.org/content/blog/first-django-app/", text_msg)
+        self.assertIn("https://pythonweekend.org/newsletter/unsubscribe/tok123/", text_msg)
+        # Text-only: no embedded images
+        self.assertNotIn("<img", html_msg)
+        # Underlined blue Read more link with hover/active style
+        self.assertIn('class="pw-read-more"', html_msg)
+        self.assertIn("text-decoration: underline", html_msg)
+        self.assertIn("a.pw-read-more:hover", html_msg)
+        self.assertIn("Read more &rarr;", html_msg)
+        self.assertIn('href="https://pythonweekend.org/content/blog/first-django-app/"', html_msg)
+        self.assertIn('href="https://pythonweekend.org/newsletter/unsubscribe/tok123/"', html_msg)
+
+    def test_admin_draft_vs_publish_and_no_duplicate_on_reedit(self):
+        from unittest.mock import patch
+        from .models import BlogPost
+
+        self.client.login(username="blog_super", password="StrongPass123!")
+        sent_calls = []
+
+        def fake_send(**kwargs):
+            sent_calls.append(kwargs)
+
+        now = timezone.now()
+        base_payload = {
+            "title": "Abuja Workshop Recap",
+            "slug": "abuja-workshop-recap",
+            "author": "Ada Lovelace",
+            "published_at_0": now.strftime("%Y-%m-%d"),
+            "published_at_1": now.strftime("%H:%M:%S"),
+            "notify_subscribers": "on",
+            "excerpt": "",
+            "content": "",
+            "sections-TOTAL_FORMS": "1",
+            "sections-INITIAL_FORMS": "0",
+            "sections-MIN_NUM_FORMS": "0",
+            "sections-MAX_NUM_FORMS": "1000",
+            "sections-0-order": "0",
+            "sections-0-heading": "Highlights",
+            "sections-0-body": "Over fifty beginners wrote their first Python web app in Abuja.",
+            "sections-0-code_block": "",
+            "sections-0-language": "python",
+        }
+
+        with patch("core.utils.threading.Thread", _SyncThread), \
+             patch("core.utils.time.sleep", return_value=None), \
+             patch("core.utils.send_resend_email", side_effect=fake_send):
+            # 1. Save as draft -> 0 emails sent
+            resp_draft = self.client.post("/admin/content/blogpost/add/", base_payload)
+            self.assertEqual(resp_draft.status_code, 302)
+            post = BlogPost.objects.get(slug="abuja-workshop-recap")
+            self.assertFalse(post.published)
+            self.assertIsNone(post.newsletter_notified_at)
+            self.assertEqual(len(sent_calls), 0)
+
+            # 2. Publish the post -> emails ONLY active subscribers, includes inline section preview
+            section = post.sections.first()
+            publish_payload = {
+                **base_payload,
+                "published": "on",
+                "sections-INITIAL_FORMS": "1",
+                "sections-0-id": str(section.pk),
+                "sections-0-post": str(post.pk),
+            }
+            resp_pub = self.client.post(f"/admin/content/blogpost/{post.pk}/change/", publish_payload)
+            self.assertEqual(resp_pub.status_code, 302)
+            post.refresh_from_db()
+            self.assertTrue(post.published)
+            self.assertIsNotNone(post.newsletter_notified_at)
+
+            recipients = [c["recipient_list"][0] for c in sent_calls]
+            self.assertCountEqual(recipients, ["alice@example.com", "bob@example.com"])
+            self.assertNotIn("unsub@example.com", recipients)
+            self.assertIn("Over fifty beginners wrote their first Python web app in Abuja.", sent_calls[0]["message"])
+            self.assertIn("/blog/abuja-workshop-recap/", sent_calls[0]["html_message"])
+
+            # 3. Re-save published post to fix typo -> 0 duplicate emails
+            sent_calls.clear()
+            edit_payload = {**publish_payload, "title": "Abuja Workshop Recap (Updated)"}
+            resp_edit = self.client.post(f"/admin/content/blogpost/{post.pk}/change/", edit_payload)
+            self.assertEqual(resp_edit.status_code, 302)
+            self.assertEqual(len(sent_calls), 0)
+
+    def test_unsubscribe_from_blog_email_stops_future_blog_emails(self):
+        import re
+        from unittest.mock import patch
+        from core.utils import send_blog_post_notification
+        from .models import BlogPost
+
+        post1 = BlogPost.objects.create(
+            title="Post One",
+            slug="post-one",
+            excerpt="Opening lines of post one.",
+            published=True,
+        )
+        sent_calls = []
+
+        def fake_send(**kwargs):
+            sent_calls.append(kwargs)
+
+        with patch("core.utils.threading.Thread", _SyncThread), \
+             patch("core.utils.time.sleep", return_value=None), \
+             patch("core.utils.send_resend_email", side_effect=fake_send):
+            send_blog_post_notification(post1, throttle_seconds=0)
+
+        alice_call = next(c for c in sent_calls if c["recipient_list"] == ["alice@example.com"])
+        match = re.search(r"(/newsletter/unsubscribe/[^\s\"']+)", alice_call["message"])
+        self.assertIsNotNone(match)
+
+        # Alice clicks unsubscribe link in blog email
+        unsub_resp = self.client.get(match.group(1))
+        self.assertEqual(unsub_resp.status_code, 200)
+        self.sub_alice.refresh_from_db()
+        self.assertFalse(self.sub_alice.is_active)
+
+        # Next blog post goes only to Bob (not Alice or inactive)
+        sent_calls.clear()
+        post2 = BlogPost.objects.create(
+            title="Post Two",
+            slug="post-two",
+            excerpt="Opening lines of post two.",
+            published=True,
+        )
+        with patch("core.utils.threading.Thread", _SyncThread), \
+             patch("core.utils.time.sleep", return_value=None), \
+             patch("core.utils.send_resend_email", side_effect=fake_send):
+            send_blog_post_notification(post2, throttle_seconds=0)
+
+        recipients = [c["recipient_list"][0] for c in sent_calls]
+        self.assertEqual(recipients, ["bob@example.com"])
+
+    def test_admin_test_preview_action_does_not_stamp_or_email_subscribers(self):
+        from unittest.mock import patch
+        from .models import BlogPost
+
+        self.client.login(username="blog_super", password="StrongPass123!")
+        draft = BlogPost.objects.create(
+            title="Upcoming Python Tricks",
+            slug="upcoming-python-tricks",
+            excerpt="A preview of upcoming tips.",
+            published=False,
+        )
+        sent_calls = []
+
+        def fake_send(**kwargs):
+            sent_calls.append(kwargs)
+
+        with patch("core.utils.send_resend_email", side_effect=fake_send):
+            resp = self.client.post(
+                "/admin/content/blogpost/",
+                {
+                    "action": "send_test_preview_to_self",
+                    "_selected_action": [str(draft.pk)],
+                },
+            )
+            self.assertEqual(resp.status_code, 302)
+
+        draft.refresh_from_db()
+        self.assertIsNone(draft.newsletter_notified_at)
+        self.assertEqual(len(sent_calls), 1)
+        self.assertEqual(sent_calls[0]["recipient_list"], ["super@pythonweekend.org"])
+        self.assertTrue(sent_calls[0]["subject"].startswith("[PREVIEW] "))

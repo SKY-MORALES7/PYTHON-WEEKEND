@@ -1,8 +1,9 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.db import models
 from django.urls import reverse
 from django.http import HttpResponseRedirect
 from django.utils.html import format_html
+from core.utils import send_blog_post_notification
 from core.widgets import ValidatedAdminImageField
 from .models import (
     BlogPost, BlogSection, Event,
@@ -26,11 +27,13 @@ class BlogSectionInline(admin.StackedInline):
 
 @admin.register(BlogPost)
 class BlogPostAdmin(admin.ModelAdmin):
-    list_display  = ["title", "author", "published", "published_at"]
+    list_display  = ["title", "author", "published", "subscribers_notified", "published_at"]
     list_editable = ["published"]
     prepopulated_fields = {"slug": ("title",)}
-    list_filter  = ["published"]
+    list_filter  = ["published", "notify_subscribers"]
     search_fields = ["title", "author"]
+    readonly_fields = ["newsletter_notified_at"]
+    actions = ["send_test_preview_to_self", "send_blog_alert_to_subscribers"]
     inlines = [BlogSectionInline]
     formfield_overrides = {
         models.ImageField: {"form_class": ValidatedAdminImageField},
@@ -40,13 +43,23 @@ class BlogPostAdmin(admin.ModelAdmin):
         ("Post info", {
             "fields": ("title", "slug", "author", "published", "published_at")
         }),
+        ("Newsletter Email Alert", {
+            "fields": ("notify_subscribers", "newsletter_notified_at"),
+            "description": (
+                "Active newsletter subscribers are automatically emailed once when this post is published. "
+                "Drafts are never emailed, and editing an already-published post later will not send duplicate emails."
+            ),
+        }),
         ("Cover image", {
             "fields": ("cover_image",),
             "classes": ("collapse",),
         }),
         ("Excerpt", {
             "fields": ("excerpt",),
-            "description": "Short summary shown on the blog card."
+            "description": (
+                "Short summary shown on the blog card and used as the preview paragraph in subscriber alert emails "
+                "(if left blank, the opening paragraph of the post is used automatically)."
+            ),
         }),
         ("Legacy content (optional)", {
             "fields": ("content",),
@@ -57,6 +70,28 @@ class BlogPostAdmin(admin.ModelAdmin):
             ),
         }),
     )
+
+    @admin.display(description="Subscribers Emailed", ordering="newsletter_notified_at")
+    def subscribers_notified(self, obj):
+        if obj.newsletter_notified_at:
+            dt_str = obj.newsletter_notified_at.strftime("%b %d, %Y")
+            return format_html(
+                '<span style="display:inline-block;padding:2px 8px;font-size:11px;font-weight:700;'
+                'background:#dcfce7;color:#166534;border:1px solid #86efac;">Sent ({})</span>',
+                dt_str,
+            )
+        if not obj.published:
+            return format_html(
+                '<span style="color:#64748b;font-size:11px;">Draft</span>'
+            )
+        if not obj.notify_subscribers:
+            return format_html(
+                '<span style="color:#64748b;font-size:11px;">Skipped</span>'
+            )
+        return format_html(
+            '<span style="display:inline-block;padding:2px 8px;font-size:11px;font-weight:700;'
+            'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;">Not sent yet</span>'
+        )
 
     def has_module_permission(self, request):
         return bool(request.user and request.user.is_superuser)
@@ -79,6 +114,102 @@ class BlogPostAdmin(admin.ModelAdmin):
         if not obj.author:
             obj.author = request.user.get_full_name() or request.user.username
         super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        obj = form.instance
+        if obj.published and obj.notify_subscribers and not obj.newsletter_notified_at:
+            count = send_blog_post_notification(obj, request=request)
+            if count > 0:
+                self.message_user(
+                    request,
+                    f"Blog post '{obj.title}' published and queued to notify {count} active newsletter subscriber(s).",
+                    level=messages.SUCCESS,
+                )
+            else:
+                self.message_user(
+                    request,
+                    f"Blog post '{obj.title}' was published. No active newsletter subscribers found to notify.",
+                    level=messages.INFO,
+                )
+
+    @admin.action(description="Send test preview email to myself")
+    def send_test_preview_to_self(self, request, queryset):
+        admin_email = (getattr(request.user, "email", "") or "").strip()
+        if not admin_email:
+            self.message_user(
+                request,
+                "Your admin account does not have an email address set. Add one under Users first.",
+                level=messages.ERROR,
+            )
+            return
+
+        sent = 0
+        errors = []
+        for post in queryset[:5]:
+            try:
+                if send_blog_post_notification(post, request=request, recipient_override=admin_email):
+                    sent += 1
+            except Exception as exc:
+                errors.append(f"{post.title}: {exc}")
+
+        if sent:
+            self.message_user(
+                request,
+                f"Sent test preview email for {sent} blog post(s) to {admin_email}.",
+                level=messages.SUCCESS,
+            )
+        if errors:
+            self.message_user(
+                request,
+                "Some preview emails failed: " + "; ".join(errors),
+                level=messages.ERROR,
+            )
+
+    @admin.action(description="Send blog post email alert to active newsletter subscribers")
+    def send_blog_alert_to_subscribers(self, request, queryset):
+        sent_posts = 0
+        last_count = 0
+        skipped_drafts = 0
+        skipped_already_sent = 0
+
+        for post in queryset:
+            if not post.published:
+                skipped_drafts += 1
+                continue
+            if post.newsletter_notified_at:
+                skipped_already_sent += 1
+                continue
+            count = send_blog_post_notification(post, request=request)
+            if count > 0:
+                sent_posts += 1
+                last_count = count
+
+        if sent_posts:
+            self.message_user(
+                request,
+                f"Queued blog post alert for {sent_posts} post(s) to {last_count} active subscriber(s).",
+                level=messages.SUCCESS,
+            )
+        elif not skipped_drafts and not skipped_already_sent:
+            self.message_user(
+                request,
+                "No active newsletter subscribers found to notify.",
+                level=messages.WARNING,
+            )
+
+        if skipped_drafts:
+            self.message_user(
+                request,
+                f"Skipped {skipped_drafts} unpublished draft post(s). Publish them first before emailing subscribers.",
+                level=messages.WARNING,
+            )
+        if skipped_already_sent:
+            self.message_user(
+                request,
+                f"Skipped {skipped_already_sent} post(s) that were already emailed to subscribers.",
+                level=messages.INFO,
+            )
 
 
 # ─────────────────────────────────────────────

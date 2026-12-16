@@ -30,6 +30,15 @@ class BlogPost(models.Model):
     )
     published = models.BooleanField(default=False)
     published_at = models.DateTimeField(default=timezone.now)
+    notify_subscribers = models.BooleanField(
+        default=True,
+        help_text="Automatically email active newsletter subscribers when this post is first published.",
+    )
+    newsletter_notified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Timestamp when active newsletter subscribers were notified about this post.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -38,6 +47,46 @@ class BlogPost(models.Model):
 
     def __str__(self):
         return self.title
+
+    def get_absolute_url(self):
+        from django.urls import reverse
+        return reverse("content:blog_detail", kwargs={"slug": self.slug})
+
+    def get_email_preview(self, max_chars=300):
+        """
+        Return a clean 3-4 line plain-text preview for email alerts.
+        Priority: excerpt -> first paragraph of legacy content -> first section prose body.
+        """
+        import html
+        import re
+        from django.utils.html import strip_tags
+
+        def _first_paragraph(raw):
+            if not raw:
+                return ""
+            parts = [p.strip() for p in re.split(r"\r?\n\s*\r?\n", str(raw)) if p.strip()]
+            return parts[0] if parts else ""
+
+        raw_text = (self.excerpt or "").strip()
+        if not raw_text:
+            raw_text = _first_paragraph(self.content)
+        if not raw_text and self.pk:
+            for section in self.sections.order_by("order"):
+                candidate = _first_paragraph(section.body)
+                if candidate:
+                    raw_text = candidate
+                    break
+
+        clean = re.sub(r"\s+", " ", html.unescape(strip_tags(raw_text))).strip()
+        if not clean:
+            return ""
+        if len(clean) <= max_chars:
+            return clean
+        clipped = clean[:max_chars]
+        if " " in clipped:
+            clipped = clipped.rsplit(" ", 1)[0]
+        clipped = clipped.rstrip(" ,;:-")
+        return f"{clipped}…"
 
 
 LANGUAGE_CHOICES = [

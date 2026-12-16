@@ -38,7 +38,7 @@
 
         <p class="font-body text-shield-navy text-base leading-relaxed font-medium mb-6 max-w-lg mx-auto">
           {% if email %}
-            <strong class="font-bold text-shield-blue">{{ email }}</strong> will no longer receive any updates, newsletters, or announcements from the Python Weekend Dispatch.
+            <strong class="font-bold text-shield-blue">{{ email }}</strong> will no longer receive any newsletters, new blog post alerts, or announcements from the Python Weekend Dispatch.
           {% else %}
             You will no longer receive any emails from the Python Weekend Dispatch.
           {% endif %}
@@ -98,7 +98,7 @@
         </h1>
 
         <p class="font-body text-shield-navy text-base leading-relaxed font-medium mb-8 max-w-lg mx-auto">
-          Enter your email address below to unsubscribe from all Python Weekend Dispatch newsletters:
+          Enter your email address below to unsubscribe from all Python Weekend Dispatch newsletters and blog post alerts:
         </p>
 
         <form method="post" action="{% url 'core:newsletter_unsubscribe' %}" class="max-w-md mx-auto space-y-4">
