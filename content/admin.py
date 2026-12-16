@@ -21,8 +21,11 @@ from .models import (
 class BlogSectionInline(admin.StackedInline):
     model = BlogSection
     extra = 1
-    fields = ("order", "heading", "body", "code_block", "language")
+    fields = ("order", "heading", "body", "image", "code_block", "language")
     ordering = ("order",)
+    formfield_overrides = {
+        models.ImageField: {"form_class": ValidatedAdminImageField},
+    }
 
 
 @admin.register(BlogPost)

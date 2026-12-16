@@ -110,6 +110,14 @@
       </div>
       {% endif %}
 
+      {% if section.image %}
+      <div class="pt-2">
+        <img src="{{ section.image.url }}" alt="{{ section.heading|default:post.title }}"
+             class="rounded-xl w-full object-cover max-h-80 border border-gray-200"
+             loading="lazy" />
+      </div>
+      {% endif %}
+
       {% if section.code_block %}
       <div class="code-wrapper pt-6">
         <span class="code-lang-label my-4">{{ section.language }}</span>

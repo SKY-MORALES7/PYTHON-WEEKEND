@@ -547,3 +547,48 @@ class BlogPostEmailNotificationTests(TestCase):
         self.assertEqual(len(sent_calls), 1)
         self.assertEqual(sent_calls[0]["recipient_list"], ["super@pythonweekend.org"])
         self.assertTrue(sent_calls[0]["subject"].startswith("[PREVIEW] "))
+
+    def test_blog_section_optional_image_renders_like_cover_image(self):
+        from .models import BlogPost, BlogSection
+
+        tmp_media = tempfile.mkdtemp(prefix="pw_blog_sec_img_")
+        self.addCleanup(lambda: shutil.rmtree(tmp_media, ignore_errors=True))
+
+        with override_settings(
+            MEDIA_ROOT=tmp_media,
+            STORAGES={
+                "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+            },
+        ):
+            post = BlogPost.objects.create(
+                title="Visual Python Guide",
+                slug="visual-python-guide",
+                published=True,
+            )
+            section = BlogSection.objects.create(
+                post=post,
+                order=0,
+                heading="Benefits of learning Python",
+                body="Python makes building real projects approachable.",
+                image=_make_test_image("section_pic.png"),
+            )
+
+            resp = self.client.get(f"/content/blog/{post.slug}/")
+            self.assertEqual(resp.status_code, 200)
+            html = resp.content.decode("utf-8")
+            self.assertIn(section.image.url, html)
+            self.assertIn("rounded-xl w-full object-cover max-h-80 border border-gray-200", html)
+            # Section image renders after section body
+            self.assertLess(
+                html.index("Python makes building real projects approachable."),
+                html.index(section.image.url),
+            )
+
+            # Admin form includes image preview widget & 8 MB max help text on BlogSectionInline
+            self.client.login(username="blog_super", password="StrongPass123!")
+            admin_resp = self.client.get(f"/admin/content/blogpost/{post.pk}/change/")
+            self.assertEqual(admin_resp.status_code, 200)
+            self.assertContains(admin_resp, "pw-img-preview-wrap")
+            self.assertContains(admin_resp, "Max file size: 8 MB.")
+            self.assertNotContains(admin_resp, "(renders as <h2>)")

@@ -114,14 +114,20 @@ class BlogSection(models.Model):
     )
     heading = models.CharField(
         max_length=300, blank=True,
-        help_text="Optional section heading (renders as <h2>)."
+        help_text="Optional section heading displayed above this section."
     )
     body = models.TextField(
         blank=True,
         help_text=(
             "Prose for this section. "
-            "Leave a blank line between paragraphs — they will each render as separate <p> tags."
+            "Leave a blank line between paragraphs — they will each render as separate paragraphs."
         )
+    )
+    image = models.ImageField(
+        upload_to="blog/sections/",
+        blank=True,
+        null=True,
+        help_text="Optional image for this section (displays below the body, styled like the cover image)."
     )
     code_block = models.TextField(
         blank=True,
