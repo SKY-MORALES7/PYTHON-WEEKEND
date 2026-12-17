@@ -161,26 +161,26 @@ def _seed_header_menu_items_to_db():
         from content.models import WebsiteMenuItem
         if WebsiteMenuItem.objects.filter(position="header").exists():
             return
-        WebsiteMenuItem.objects.create(label="Home", url="/", position="header", order=0)
-        WebsiteMenuItem.objects.create(label="Events", url="/events/", position="header", order=1)
+        WebsiteMenuItem.objects.create(label="Home", url="/", position="header", order=1)
+        WebsiteMenuItem.objects.create(label="Events", url="/events/", position="header", order=2)
 
-        s2 = WebsiteMenuItem.objects.create(label="Volunteer", url="#", position="header", order=2)
+        s2 = WebsiteMenuItem.objects.create(label="Volunteer", url="#", position="header", order=3)
         WebsiteMenuItem.objects.create(label="Organise a Workshop", url="/applications/organize/", position="header", order=1, parent=s2)
         WebsiteMenuItem.objects.create(label="Become a Coach", url="/coaches/", position="header", order=2, parent=s2)
         WebsiteMenuItem.objects.create(label="Contribute", url="/contribute/", position="header", order=3, parent=s2)
 
-        WebsiteMenuItem.objects.create(label="Resources", url="/resources/", position="header", order=3)
+        WebsiteMenuItem.objects.create(label="Resources", url="/resources/", position="header", order=4)
 
-        s4 = WebsiteMenuItem.objects.create(label="Support Us", url="#", position="header", order=4)
+        s4 = WebsiteMenuItem.objects.create(label="Support Us", url="#", position="header", order=5)
         WebsiteMenuItem.objects.create(label="Support a Workshop", url="/support/", position="header", order=1, parent=s4)
         WebsiteMenuItem.objects.create(label="Our Partners", url="/partners/", position="header", order=2, parent=s4)
         WebsiteMenuItem.objects.create(label="Corporate Sponsorships", url="/sponsors/", position="header", order=3, parent=s4)
 
-        s5 = WebsiteMenuItem.objects.create(label="What's New?", url="#", position="header", order=5)
+        s5 = WebsiteMenuItem.objects.create(label="What's New?", url="#", position="header", order=6)
         WebsiteMenuItem.objects.create(label="Our Blog", url="/content/blog/", position="header", order=1, parent=s5)
         WebsiteMenuItem.objects.create(label="Newsletter", url="/newsletter/", position="header", order=2, parent=s5)
 
-        WebsiteMenuItem.objects.create(label="Contact Us", url="/contact/", position="header", order=6)
+        WebsiteMenuItem.objects.create(label="Contact Us", url="/contact/", position="header", order=7)
     except Exception:
         pass
 

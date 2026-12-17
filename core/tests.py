@@ -210,14 +210,20 @@ class HomePageRestructureTests(TestCase):
         self.assertIn("data-mobile-dropdown-toggle", nav_html)
         self.assertIn('aria-expanded="false"', nav_html)
         self.assertIn('data-mobile-dropdown-panel class="hidden', nav_html)
-        # Also verify DB WebsiteMenuItem orders match
-        home_item = WebsiteMenuItem.objects.get(position="header", parent__isnull=True, label="Home")
-        ev_item = WebsiteMenuItem.objects.get(position="header", parent__isnull=True, label="Events")
-        sup_item = WebsiteMenuItem.objects.get(position="header", parent__isnull=True, label="Support Us")
-        self.assertEqual(home_item.url, "/")
-        self.assertEqual(home_item.order, 0)
-        self.assertEqual(ev_item.order, 1)
-        self.assertEqual(sup_item.order, 4)
+        # Also verify DB WebsiteMenuItem orders match sequential 1..7 with Home first
+        expected_orders = [
+            ("Home", 1, "/"),
+            ("Events", 2, "/events/"),
+            ("Volunteer", 3, "#"),
+            ("Resources", 4, "/resources/"),
+            ("Support Us", 5, "#"),
+            ("What's New?", 6, "#"),
+            ("Contact Us", 7, "/contact/"),
+        ]
+        for label, expected_order, expected_url in expected_orders:
+            item = WebsiteMenuItem.objects.get(position="header", parent__isnull=True, label=label)
+            self.assertEqual(item.order, expected_order)
+            self.assertEqual(item.url, expected_url)
 
         # Create 3 published blog posts -> still hidden
         for i in range(3):

@@ -495,6 +495,20 @@
 },
 {
   "model": "content.websitemenuitem",
+  "pk": 30,
+  "fields": {
+    "label": "Home",
+    "url": "/",
+    "position": "header",
+    "parent": null,
+    "footer_column": "",
+    "order": 1,
+    "is_active": true,
+    "open_in_new_tab": false
+  }
+},
+{
+  "model": "content.websitemenuitem",
   "pk": 1,
   "fields": {
     "label": "Support Us",
@@ -502,7 +516,7 @@
     "position": "header",
     "parent": null,
     "footer_column": "",
-    "order": 1,
+    "order": 5,
     "is_active": true,
     "open_in_new_tab": false
   }
@@ -516,7 +530,7 @@
     "position": "header",
     "parent": null,
     "footer_column": "",
-    "order": 2,
+    "order": 3,
     "is_active": true,
     "open_in_new_tab": false
   }
@@ -530,7 +544,7 @@
     "position": "header",
     "parent": null,
     "footer_column": "",
-    "order": 3,
+    "order": 4,
     "is_active": true,
     "open_in_new_tab": false
   }
@@ -544,7 +558,7 @@
     "position": "header",
     "parent": null,
     "footer_column": "",
-    "order": 4,
+    "order": 2,
     "is_active": true,
     "open_in_new_tab": false
   }
@@ -558,7 +572,7 @@
     "position": "header",
     "parent": null,
     "footer_column": "",
-    "order": 5,
+    "order": 6,
     "is_active": true,
     "open_in_new_tab": false
   }
@@ -572,7 +586,7 @@
     "position": "header",
     "parent": null,
     "footer_column": "",
-    "order": 6,
+    "order": 7,
     "is_active": true,
     "open_in_new_tab": false
   }
