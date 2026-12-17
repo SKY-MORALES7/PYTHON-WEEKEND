@@ -294,6 +294,13 @@ class EventApplication(models.Model):
 
     def clean(self):
         super().clean()
+        if self.event_id and self.email:
+            from applications.participants import is_event_organizer
+            if is_event_organizer(self.event, email=self.email):
+                from django.core.exceptions import ValidationError
+                raise ValidationError({
+                    "email": "Organizers and co-organizers cannot apply as participants for their own event."
+                })
         if self.pk:
             old_status = EventApplication.objects.filter(pk=self.pk).values_list("status", flat=True).first()
             if old_status in ("approved", "rejected") and self.status != old_status:
@@ -647,9 +654,9 @@ class OrganizerApplication(models.Model):
             loc_label = lead_user.first_name or "Workshop"
 
         event_title = f"Python Weekend - {loc_label}"
-        base_slug = slugify(f"python-weekend-{loc_label}-{lead_user.id}")
+        base_slug = slugify(f"python-weekend-{loc_label}") or "python-weekend"
         event_slug = base_slug
-        slug_cnt = 1
+        slug_cnt = 2
         while Event.objects.filter(slug=event_slug).exists():
             event_slug = f"{base_slug}-{slug_cnt}"
             slug_cnt += 1
@@ -699,6 +706,7 @@ class OrganizerApplication(models.Model):
                 <p style="margin: 0 0 4px 0;"><strong>Login URL:</strong> <a href="{site_url}/admin/" style="color: #0284c7;">{site_url}/admin/</a></p>
                 <p style="margin: 0 0 4px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(cred['username'])}</code></p>
                 <p style="margin: 0;"><strong>Password:</strong> <span style="color: #475569; font-style: italic;">Use your existing account password</span></p>"""
+                    password_notice_html = ""
                     headline_text = f"Welcome Back, {escape(role_label)}! 🎉"
                     intro_text = f"Congratulations! Your application to organize a <strong>{site_name}</strong> workshop has been approved. Your existing organizer account has been linked to your new event draft as a <strong>{escape(role_label)}</strong>."
                 else:
@@ -710,8 +718,9 @@ class OrganizerApplication(models.Model):
                         f"Login URL: {site_url}/admin/\n"
                         f"Username: {cred['username']}\n"
                         f"Password: {cred['password']}\n\n"
-                        f"Please log in to manage your event, view attendee applications, and customize event details. "
-                        f"You can change your password anytime in the admin portal.\n\n"
+                        f"Important: This is a temporary password — please log in and change your password immediately "
+                        f"(click 'Change Password' in the top-right corner of the Admin dashboard, or visit {site_url}/admin/password_change/).\n\n"
+                        f"Please log in to manage your event, view attendee applications, and coordinate with your team.\n\n"
                         f"Best regards,\nThe {site_name} Team\n"
                         f"{site_url}\n"
                     )
@@ -720,6 +729,10 @@ class OrganizerApplication(models.Model):
                 <p style="margin: 0 0 4px 0;"><strong>Login URL:</strong> <a href="{site_url}/admin/" style="color: #0284c7;">{site_url}/admin/</a></p>
                 <p style="margin: 0 0 4px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(cred['username'])}</code></p>
                 <p style="margin: 0;"><strong>Password:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(cred['password'])}</code></p>"""
+                    password_notice_html = f"""
+              <div style="background-color: #fffbeb; border: 1.5px solid #f59e0b; border-left: 4px solid #f59e0b; padding: 12px 16px; margin: 16px 0; font-size: 14px; color: #78350f; line-height: 1.55;">
+                <strong>Security Reminder:</strong> This is a temporary password — <strong>please log in and change your password immediately</strong> using the <a href="{site_url}/admin/password_change/" style="color: #0284c7; font-weight: bold;">Change Password</a> link in the top-right corner of your Admin dashboard.
+              </div>"""
                     headline_text = f"Welcome, {escape(role_label)}! 🎉"
                     intro_text = f"Congratulations! Your application to organize a <strong>{site_name}</strong> workshop has been approved. You have been granted backend access as a <strong>{escape(role_label)}</strong>."
 
@@ -744,7 +757,7 @@ class OrganizerApplication(models.Model):
               <p style="margin: 0 0 16px 0;">{intro_text}</p>
               <div style="background-color: #f8fafc; border-left: 4px solid #0284c7; padding: 16px 20px; margin: 20px 0; font-size: 14px; color: #16213e;">
 {login_box_html}
-              </div>
+              </div>{password_notice_html}
               <p style="margin: 16px 0 0 0;">Please log in to manage your workshop, review applicant responses, and coordinate with your team.</p>
               <p style="margin: 16px 0 0 0;">Warm regards,<br><strong>The {site_name} Team</strong></p>
             </td>

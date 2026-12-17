@@ -53,6 +53,21 @@ class ApplicationFormView(View):
                     applicant_name = str(val).strip()
 
             from .models import EventApplication
+            from .participants import is_event_organizer
+
+            # Organizer Self-Application Guard: Block lead organizers and co-organizers from applying to their own event
+            if application_form.event and is_event_organizer(
+                application_form.event,
+                email=applicant_email,
+                user=request.user,
+            ):
+                from django.contrib import messages
+                event_title = application_form.event.title or "this workshop"
+                messages.warning(
+                    request,
+                    f"You are an organizer for {event_title} and cannot apply as a participant for your own event.",
+                )
+                return redirect("applications:apply", form_id=form_id)
 
             # Duplicate Check: Prevent an attendee from submitting multiple applications for the same workshop
             if applicant_email and "@" in applicant_email:

@@ -166,6 +166,25 @@ def get_unread_notification_count(user):
         return 0
 
 
+def is_event_organizer(event, email="", user=None):
+    """Return True if the email or logged-in non-superuser belongs to the event's lead organizer or co-organizers."""
+    if not event:
+        return False
+
+    if user is not None and getattr(user, "is_authenticated", False) and not getattr(user, "is_superuser", False):
+        if event.owner_id == user.pk or event.co_organizers.filter(pk=user.pk).exists():
+            return True
+
+    clean_email = (email or "").strip().lower()
+    if clean_email and "@" in clean_email:
+        if event.owner_id and event.owner and (event.owner.email or "").strip().lower() == clean_email:
+            return True
+        if event.co_organizers.filter(email__iexact=clean_email).exists():
+            return True
+
+    return False
+
+
 def is_approved_participant(user):
     """Return True only if this user has at least one approved EventApplication."""
     from .models import EventApplication

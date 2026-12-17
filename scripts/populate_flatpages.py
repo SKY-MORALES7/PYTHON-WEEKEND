@@ -9,6 +9,7 @@ django.setup()
 
 from django.contrib.flatpages.models import FlatPage
 from django.contrib.sites.models import Site
+from core.legal_content import PRIVACY_CONTENT, PRIVACY_TITLE, TERMS_CONTENT, TERMS_TITLE
 
 def create_or_update_flatpage(url, title, content):
     site, _ = Site.objects.get_or_create(id=1, defaults={"domain": "example.com", "name": "example.com"})
@@ -19,15 +20,10 @@ def create_or_update_flatpage(url, title, content):
     )
     
     if not created:
-        # We only update the title by default, but sync critical legal terms
+        # Always keep legal policies (/terms/ and /privacy/) synced with latest canonical text
         page.title = title
-        if url == "/terms/":
-            from django.utils.html import strip_tags
-            import re
-            cleaned = content.replace('</p>', '\n\n').replace('<br>', '\n').replace('</div>', '\n\n').replace('</h2>', '\n\n')
-            cleaned = strip_tags(cleaned)
-            cleaned = re.sub(r'\n{3,}', '\n\n', cleaned).strip()
-            page.content = cleaned
+        if url in ("/terms/", "/privacy/"):
+            page.content = content.strip()
         page.save()
         
     page.sites.add(site)
@@ -935,71 +931,13 @@ def run():
         ),
         (
             "/terms/",
-            "Terms and Conditions",
-            """<section style="background:var(--py-navy);padding:5rem 1.5rem 4rem;text-align:center;">
-  <div style="max-width:720px;margin:0 auto;">
-    <h1 style="font-family:'Rajdhani',sans-serif;font-size:clamp(2rem,5vw,3rem);font-weight:700;color:var(--py-yellow);margin-bottom:1rem;">Terms and Conditions</h1>
-    <p style="font-size:1.05rem;color:rgba(255,255,255,0.75);line-height:1.7;max-width:560px;margin:0 auto;">
-      Please read these terms and conditions carefully before using pythonweekend.org.
-    </p>
-  </div>
-</section>
-
-<section class="section-dg">
-  <div class="container-dg" style="max-width:820px;">
-    <div class="prose prose-dg" style="color:var(--py-body);line-height:1.8;">
-      <p>By accessing and using this website, you agree to comply with and be bound by the following terms and conditions of use:</p>
-      
-      <h2>1. Ownership and Operation</h2>
-      <p>pythonweekend.org is owned and operated by Code Campus International. All contents, graphics, and materials associated with Python Weekend are protected under applicable intellectual property laws.</p>
-      
-      <h2>2. Event Applications and Participant Selection</h2>
-      <p>Applications for Python Weekend workshops are submitted through official channels. Submission of an application does not guarantee acceptance or a confirmed workshop seat.</p>
-      
-      <h2>3. Use of Learning Materials</h2>
-      <p>The Python Weekend learning resources, tutorials, and organiser manuals are provided for educational and community use under approved licensing terms.</p>
-      
-      <h2>4. Code of Conduct</h2>
-      <p>All participants, organisers, mentors, and visitors must adhere to the official Python Weekend Code of Conduct across all physical and digital spaces.</p>
-      
-      <h2>5. Availability of the Site</h2>
-      <p>We do not guarantee that pythonweekend.org or its services will be available uninterrupted or error-free at all times. If the site is unavailable, suspended, or interrupted for any reason, we cannot be held responsible or liable for any loss, delay, or damage incurred as a result. We reserve the right to modify, update, suspend, or discontinue any aspect of the site or the services offered at any time without prior notice.</p>
-      
-      <h2>6. Changes and Contact Information</h2>
-      <p>We reserve the right to update these terms at any time. For questions regarding terms and conditions, contact us at <strong>hello@pythonweekend.org</strong>.</p>
-    </div>
-  </div>
-</section>"""
+            TERMS_TITLE,
+            TERMS_CONTENT,
         ),
         (
             "/privacy/",
-            "Privacy and Cookies Policy",
-            """<section style="background:var(--py-navy);padding:5rem 1.5rem 4rem;text-align:center;">
-  <div style="max-width:720px;margin:0 auto;">
-    <h1 style="font-family:'Rajdhani',sans-serif;font-size:clamp(2rem,5vw,3rem);font-weight:700;color:var(--py-yellow);margin-bottom:1rem;">Privacy and Cookies Policy</h1>
-    <p style="font-size:1.05rem;color:rgba(255,255,255,0.75);line-height:1.7;max-width:560px;margin:0 auto;">
-      How Python Weekend collects, uses, and protects your personal information.
-    </p>
-  </div>
-</section>
-
-<section class="section-dg">
-  <div class="container-dg" style="max-width:820px;">
-    <div class="prose prose-dg" style="color:var(--py-body);line-height:1.8;">
-      <h2>1. Information We Collect</h2>
-      <p>We collect information provided directly by users through event applications, newsletter subscriptions, organiser applications, and contact forms. This may include your name, email address, location, and application responses.</p>
-      
-      <h2>2. How We Use Information</h2>
-      <p>Personal information is used solely to process workshop applications, send newsletter updates, communicate event details, and coordinate local workshops. We do not sell or share user data for commercial advertising.</p>
-      
-      <h2>3. Cookies and Analytics</h2>
-      <p>We use essential cookies to maintain website functionality. Optional analytics cookies may be used to understand how visitors interact with the site to help improve our user experience.</p>
-      
-      <h2>4. Data Retention and Rights</h2>
-      <p>You have the right to request access to, correction of, or deletion of your personal data at any time. To exercise these rights or ask questions about our data practices, email <strong>hello@pythonweekend.org</strong>.</p>
-    </div>
-  </div>
-</section>"""
+            PRIVACY_TITLE,
+            PRIVACY_CONTENT,
         )
     ]
 

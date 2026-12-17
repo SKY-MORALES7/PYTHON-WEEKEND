@@ -560,6 +560,7 @@ class ParticipantPortalTests(TestCase):
             lead_first_name="Maya",
             lead_last_name="Lin",
             lead_email="maya_remote@example.com",
+            team_members=[{"first_name": "Zainab", "last_name": "Bello", "email": "zainab_co@example.com"}],
             prerequisites_confirmed=True,
             workshop_type="remote",
             expected_attendees=40,
@@ -570,9 +571,16 @@ class ParticipantPortalTests(TestCase):
         before_mail = len(mail.outbox)
         org_app.status = "approved"
         org_app.save()
-        _wait_for_mail(before_mail + 1)
+        _wait_for_mail(before_mail + 2)
+
+        for org_msg in mail.outbox[before_mail:before_mail + 2]:
+            self.assertIn("please log in and change your password", org_msg.body.lower())
+            self.assertTrue(
+                any("please log in and change your password" in alt[0].lower() for alt in org_msg.alternatives)
+            )
 
         online_event = Event.objects.get(owner__email="maya_remote@example.com")
+        self.assertEqual(online_event.slug, "python-weekend-lagos")
         self.assertEqual(online_event.workshop_type, "remote")
         self.assertTrue(online_event.is_online)
         online_event.published = True
@@ -648,3 +656,94 @@ class ParticipantPortalTests(TestCase):
         self.assertContains(public_online, "Online Workshop Access")
         self.assertNotContains(public_online, secret_meet_url)
         self.assertNotContains(public_online, "Get Directions")
+
+    def test_terms_and_privacy_pages_reflect_recent_features(self):
+        terms_resp = self.client.get("/terms/")
+        self.assertEqual(terms_resp.status_code, 200)
+        self.assertContains(terms_resp, "Participant Portal Accounts and Attendee Passes")
+        self.assertContains(terms_resp, "Online Workshop Links and Virtual Session Conduct")
+
+        privacy_resp = self.client.get("/privacy/")
+        self.assertEqual(privacy_resp.status_code, 200)
+        self.assertContains(privacy_resp, "Functional Timezone Cookie (pw_tz)")
+        self.assertContains(privacy_resp, "Participant Portal Accounts")
+
+    def test_organizer_and_coorganizer_blocked_from_applying_to_own_event_only(self):
+        lead_org = User.objects.create_user(
+            "lead_org", "lead@example.com", "StrongPass123!", is_staff=True
+        )
+        co_org = User.objects.create_user(
+            "co_org", "coorg@example.com", "StrongPass123!", is_staff=True
+        )
+        self.event.owner = lead_org
+        self.event.save()
+        self.event.co_organizers.add(co_org)
+
+        own_form = Form.objects.create(event=self.event, text_header="Apply for Lagos", is_open=True)
+        q_name = own_form.questions.get(title="Full Name")
+        q_email = own_form.questions.get(title="Email Address")
+
+        # 1. Lead organizer submitting their own event form (logged out) is blocked
+        resp_lead = self.client.post(
+            f"/applications/apply/{own_form.pk}/",
+            {
+                f"question_{q_name.pk}": "Lead Organizer",
+                f"question_{q_email.pk}": "LEAD@example.com",
+                "website": "",
+            },
+            follow=True,
+        )
+        self.assertContains(resp_lead, "cannot apply as a participant for your own event")
+        self.assertFalse(EventApplication.objects.filter(event=self.event, email__iexact="lead@example.com").exists())
+
+        # 2. Co-organizer submitting their own event form (logged out) is blocked
+        resp_co = self.client.post(
+            f"/applications/apply/{own_form.pk}/",
+            {
+                f"question_{q_name.pk}": "Co Organizer",
+                f"question_{q_email.pk}": "coorg@example.com",
+                "website": "",
+            },
+            follow=True,
+        )
+        self.assertContains(resp_co, "cannot apply as a participant for your own event")
+        self.assertFalse(EventApplication.objects.filter(event=self.event, email__iexact="coorg@example.com").exists())
+
+        # 3. Logged-in co-organizer using an alternate email on their own event is also blocked
+        self.client.login(username="co_org", password="StrongPass123!")
+        resp_co_alt = self.client.post(
+            f"/applications/apply/{own_form.pk}/",
+            {
+                f"question_{q_name.pk}": "Co Org Alt",
+                f"question_{q_email.pk}": "coorg_alt@example.com",
+                "website": "",
+            },
+            follow=True,
+        )
+        self.assertContains(resp_co_alt, "cannot apply as a participant for your own event")
+        self.assertFalse(EventApplication.objects.filter(event=self.event, email__iexact="coorg_alt@example.com").exists())
+
+        # 4. Applying to a DIFFERENT organizer's event is still allowed
+        other_owner = User.objects.create_user("other_org", "other@example.com", "StrongPass123!", is_staff=True)
+        other_event = Event.objects.create(
+            title="Python Weekend - Enugu",
+            slug="pw-enugu",
+            owner=other_owner,
+            published=True,
+            start_date=timezone.now() + timezone.timedelta(days=25),
+            end_date=timezone.now() + timezone.timedelta(days=27),
+        )
+        other_form = Form.objects.create(event=other_event, text_header="Apply for Enugu", is_open=True)
+        oq_name = other_form.questions.get(title="Full Name")
+        oq_email = other_form.questions.get(title="Email Address")
+
+        resp_other = self.client.post(
+            f"/applications/apply/{other_form.pk}/",
+            {
+                f"question_{oq_name.pk}": "Co Organizer",
+                f"question_{oq_email.pk}": "coorg@example.com",
+                "website": "",
+            },
+        )
+        self.assertEqual(resp_other.status_code, 302)
+        self.assertTrue(EventApplication.objects.filter(event=other_event, email__iexact="coorg@example.com").exists())

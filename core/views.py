@@ -793,7 +793,11 @@ class PrivacyView(View):
     template_name = "flatpages/default.html"
 
     def get(self, request):
-        flatpage = FlatPage.objects.filter(url="/privacy/").first()
+        from .legal_content import PRIVACY_CONTENT, PRIVACY_TITLE
+        flatpage = FlatPage.objects.filter(url="/privacy/").first() or {
+            "title": PRIVACY_TITLE,
+            "content": PRIVACY_CONTENT,
+        }
         context = {"flatpage": flatpage, "is_privacy": True}
         context.update(_footer_context())
         return render(request, self.template_name, context)
@@ -803,7 +807,11 @@ class TermsView(View):
     template_name = "flatpages/default.html"
 
     def get(self, request):
-        flatpage = FlatPage.objects.filter(url="/terms/").first()
+        from .legal_content import TERMS_CONTENT, TERMS_TITLE
+        flatpage = FlatPage.objects.filter(url="/terms/").first() or {
+            "title": TERMS_TITLE,
+            "content": TERMS_CONTENT,
+        }
         context = {"flatpage": flatpage, "is_terms": True}
         context.update(_footer_context())
         return render(request, self.template_name, context)
