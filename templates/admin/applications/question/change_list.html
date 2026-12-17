@@ -256,14 +256,22 @@
       </div>
     </div>
 
+    <div style="background:#fffbeb; border:1.5px solid #f59e0b; border-left:5px solid #f59e0b; padding:11px 16px; margin-bottom:18px; font-size:13px; color:#78350f; line-height:1.5;">
+      <strong>Automatic Question Ordering:</strong> <strong>Question 1 (Full Name)</strong> and <strong>Question 2 (Email Address)</strong> are built-in required fields and always appear first on every application form (their position cannot be changed). Custom questions are numbered automatically (<strong>Question 3</strong>, <strong>Question 4</strong>…) in the order they are added.
+    </div>
+
     {{ block.super }}
 
   {% elif is_grouped_view %}
     <div class="pw-mode-bar">
       <div class="pw-mode-info">
-        Grouped by Event: Click an event to view, reorder, or edit its application questions cleanly.
+        Grouped by Event: Click an event to view or edit its application questions.
       </div>
       <a href="?all=1" class="pw-flat-link">View All Flat Table &rarr;</a>
+    </div>
+
+    <div style="background:#fffbeb; border:1.5px solid #f59e0b; border-left:5px solid #f59e0b; padding:11px 16px; margin-bottom:20px; font-size:13px; color:#78350f; line-height:1.5;">
+      <strong>Automatic Question Ordering:</strong> <strong>Question 1 (Full Name)</strong> and <strong>Question 2 (Email Address)</strong> are built-in required fields and always appear first on every application form (their order cannot be changed). Custom questions you add are numbered automatically starting from <strong>Question 3</strong>.
     </div>
 
     <table class="pw-grouped-table">
@@ -357,17 +365,22 @@
               <table class="pw-mini-table">
                 <thead>
                   <tr>
-                    <th style="width: 8%;">Order</th>
-                    <th style="width: 46%;">Question</th>
-                    <th style="width: 20%;">Type</th>
+                    <th style="width: 18%;">Question #</th>
+                    <th style="width: 40%;">Question</th>
+                    <th style="width: 18%;">Type</th>
                     <th style="width: 14%;">Required</th>
-                    <th style="width: 12%; text-align: right;">Edit</th>
+                    <th style="width: 10%; text-align: right;">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {% for q in item.questions %}
                   <tr>
-                    <td><strong>{{ q.order }}</strong></td>
+                    <td>
+                      <strong>Question {{ forloop.counter }}</strong>
+                      {% if q.is_builtin %}
+                        <span class="pw-badge req" style="margin-left:4px; font-size:10px;">Built-in</span>
+                      {% endif %}
+                    </td>
                     <td><strong>{{ q.title }}</strong></td>
                     <td>{{ q.get_question_type_display }}</td>
                     <td>
@@ -378,7 +391,11 @@
                       {% endif %}
                     </td>
                     <td style="text-align: right;">
-                      <a href="{% url 'admin:applications_question_change' q.id %}" style="color: #0284c7; font-weight: 700;">Edit &rarr;</a>
+                      {% if q.is_builtin %}
+                        <span style="color:#64748b; font-size:12px; font-weight:700;">Locked</span>
+                      {% else %}
+                        <a href="{% url 'admin:applications_question_change' q.id %}" style="color: #0284c7; font-weight: 700;">Edit &rarr;</a>
+                      {% endif %}
                     </td>
                   </tr>
                   {% endfor %}

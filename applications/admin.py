@@ -347,18 +347,59 @@ class EventApplicationAdmin(admin.ModelAdmin):
 #  QUESTION INLINE (inside Form)
 # ─────────────────────────────────────────────
 
+class QuestionInlineForm(forms.ModelForm):
+    class Meta:
+        model = Question
+        fields = ("title", "question_type", "choices", "is_required")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and self.instance.is_builtin:
+            for fname in ("title", "question_type", "choices", "is_required"):
+                if fname in self.fields:
+                    self.fields[fname].disabled = True
+            if "title" in self.fields:
+                slot = "#1 (Always 1st)" if self.instance.is_builtin_name else "#2 (Always 2nd)"
+                self.fields["title"].help_text = (
+                    f"Built-in required field {slot}. Its position and requirement cannot be changed."
+                )
+
+
+class QuestionInlineFormSet(forms.BaseInlineFormSet):
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        if form.instance and form.instance.pk and form.instance.is_builtin and "DELETE" in form.fields:
+            form.fields["DELETE"].disabled = True
+
+    def clean(self):
+        super().clean()
+        for form in self.forms:
+            if not hasattr(form, "cleaned_data") or not form.cleaned_data:
+                continue
+            if form.instance and form.instance.pk and form.instance.is_builtin and form.cleaned_data.get("DELETE"):
+                raise forms.ValidationError(
+                    "Full Name (#1) and Email Address (#2) are built-in required fields and cannot be deleted."
+                )
+
+
 class QuestionInline(admin.StackedInline):
     model = Question
+    form = QuestionInlineForm
+    formset = QuestionInlineFormSet
     extra = 1
-    verbose_name_plural = "Questions (Note: 'Full Name' and 'Email Address' are automatically added to new forms)"
-    fields = ("order", "title", "question_type", "choices", "is_required")
-    ordering = ("order",)
+    verbose_name = "Question"
+    verbose_name_plural = (
+        "Questions — 'Full Name' (#1) and 'Email Address' (#2) are built-in required fields "
+        "and always appear first. Custom questions are numbered automatically (#3, #4…)"
+    )
+    fields = ("title", "question_type", "choices", "is_required")
+    ordering = ("order", "id")
     formfield_overrides = {
         models.TextField: {'widget': admin.widgets.AdminTextareaWidget(attrs={'rows': 3, 'cols': 60})},
         models.CharField: {'widget': admin.widgets.AdminTextInputWidget(attrs={'size': 60})},
     }
     class Media:
-        js = ("js/admin_question_inline.js",)
+        js = ("js/admin_question_fields.js",)
 
 
 # ─────────────────────────────────────────────
@@ -374,6 +415,11 @@ class FormAdmin(admin.ModelAdmin):
     formfield_overrides = {
         models.ImageField: {"form_class": ValidatedAdminImageField},
     }
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        if form.instance and form.instance.pk:
+            form.instance.resequence_questions()
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "event" and not request.user.is_superuser:
@@ -399,16 +445,62 @@ class FormAdmin(admin.ModelAdmin):
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):
     change_list_template = "admin/applications/question/change_list.html"
-    list_display = ("order", "title", "question_type", "is_required", "event_name", "form")
+    list_display = ("question_number", "title", "question_type", "is_required", "event_name", "form")
     list_display_links = ("title",)
-    list_editable = ("order", "is_required")
     list_filter = ("form__event", "question_type", "is_required")
     search_fields = ("title", "form__event__title", "form__text_header")
+    exclude = ("order",)
     ordering = ("form__event", "order", "id")
+
+    @admin.display(description="Question #", ordering="order")
+    def question_number(self, obj):
+        num = obj.order or "—"
+        if obj.is_builtin:
+            return format_html(
+                '<strong>Question {}</strong> <span style="display:inline-block;margin-left:4px;padding:1px 6px;'
+                'font-size:10px;font-weight:800;text-transform:uppercase;background:#e0f2fe;color:#0369a1;'
+                'border:1px solid #0284c7;border-radius:3px;">Built-in</span>',
+                num,
+            )
+        return format_html("<strong>Question {}</strong>", num)
 
     @admin.display(description="Event", ordering="form__event__title")
     def event_name(self, obj):
         return obj.form.event.title if obj.form and obj.form.event else "—"
+
+    def get_readonly_fields(self, request, obj=None):
+        ro = list(super().get_readonly_fields(request, obj))
+        if obj is not None and obj.is_builtin:
+            return ("form", "title", "question_type", "choices", "help_text", "is_required")
+        return ro
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.is_builtin:
+            return False
+        return super().has_delete_permission(request, obj=obj)
+
+    def delete_queryset(self, request, queryset):
+        from django.contrib import messages
+        affected_forms = set()
+        deleted_count = 0
+        skipped_builtin = 0
+        for q in queryset.select_related("form"):
+            if q.is_builtin:
+                skipped_builtin += 1
+                continue
+            if q.form_id:
+                affected_forms.add(q.form)
+            super(Question, q).delete()
+            deleted_count += 1
+        for f in affected_forms:
+            if f and f.pk:
+                f.resequence_questions()
+        if skipped_builtin:
+            self.message_user(
+                request,
+                "Full Name (#1) and Email Address (#2) are required built-in questions and were kept intact.",
+                level=messages.WARNING,
+            )
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "form" and not request.user.is_superuser:
@@ -468,6 +560,9 @@ class QuestionAdmin(admin.ModelAdmin):
             grouped_events = []
             for ev in accessible_events:
                 ev_questions = list(base_qs.filter(form__event=ev).order_by("order", "id"))
+                ev_questions.sort(
+                    key=lambda q: (0 if q.is_builtin_name else (1 if q.is_builtin_email else 2), q.order, q.id)
+                )
                 ev_form = Form.objects.filter(event=ev).order_by("-created_at").first()
                 if ev.end_date:
                     ev_passed = ev.end_date < now

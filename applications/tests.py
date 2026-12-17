@@ -668,6 +668,46 @@ class ParticipantPortalTests(TestCase):
         self.assertContains(privacy_resp, "Functional Timezone Cookie (pw_tz)")
         self.assertContains(privacy_resp, "Participant Portal Accounts")
 
+    def test_questions_auto_numbered_with_builtin_name_and_email_first(self):
+        app_form = Form.objects.create(event=self.event, text_header="Apply for Lagos", is_open=True)
+
+        # Built-in questions are created as #1 and #2
+        self.assertEqual(
+            list(app_form.questions.values_list("title", "order")),
+            [("Full Name", 1), ("Email Address", 2)],
+        )
+
+        # Custom questions added with default order=0 are auto-numbered #3, #4 in creation order
+        Question.objects.create(form=app_form, title="Which laptop do you use?", question_type="text")
+        Question.objects.create(form=app_form, title="Have you attended an event before?", question_type="text")
+        self.assertEqual(
+            list(app_form.questions.values_list("title", "order")),
+            [
+                ("Full Name", 1),
+                ("Email Address", 2),
+                ("Which laptop do you use?", 3),
+                ("Have you attended an event before?", 4),
+            ],
+        )
+
+        # Even a custom question that tries to claim order 1 cannot jump ahead of built-ins
+        Question.objects.create(form=app_form, title="Pushy question", question_type="text", order=1)
+        titles = list(app_form.questions.values_list("title", flat=True))
+        self.assertEqual(titles[:2], ["Full Name", "Email Address"])
+        self.assertEqual(titles[-1], "Pushy question")
+
+        # Deleting a custom question closes the numbering gap
+        app_form.questions.get(title="Which laptop do you use?").delete()
+        self.assertEqual(
+            list(app_form.questions.values_list("order", flat=True)),
+            [1, 2, 3, 4],
+        )
+
+        # Public form renders Full Name and Email first
+        from .forms import DynamicApplicationForm
+        labels = [f.label for f in DynamicApplicationForm(application_form=app_form)]
+        self.assertEqual(labels[:2], ["Full Name", "Email Address"])
+
     def test_organizer_and_coorganizer_blocked_from_applying_to_own_event_only(self):
         lead_org = User.objects.create_user(
             "lead_org", "lead@example.com", "StrongPass123!", is_staff=True

@@ -357,25 +357,81 @@ class Form(models.Model):
     def __str__(self):
         return f"Form for {self.event.title}"
 
-    def save(self, *args, **kwargs):
-        is_new = self.pk is None
-        super().save(*args, **kwargs)
-        if is_new:
-            # Automatically add Name and Email questions by default
-            Question.objects.create(
+    def resequence_questions(self):
+        """Ensure Full Name is #1, Email Address is #2 (both required), and custom questions are #3, #4, ... sequentially."""
+        if not self.pk:
+            return
+
+        qs = list(self.questions.all().order_by("id"))
+        name_q = next((q for q in qs if (q.title or "").strip().lower() == "full name"), None)
+        if name_q is None:
+            name_q = next((q for q in qs if (q.title or "").strip().lower() in ("your name", "name")), None)
+
+        email_q = next(
+            (q for q in qs if q != name_q and (q.title or "").strip().lower() == "email address"),
+            None,
+        )
+        if email_q is None:
+            email_q = next(
+                (q for q in qs if q != name_q and q.question_type == "email"),
+                None,
+            )
+
+        if name_q is None:
+            name_q = Question(
                 form=self,
                 title="Full Name",
                 question_type="text",
                 is_required=True,
-                order=1
+                order=1,
             )
-            Question.objects.create(
+            name_q._skip_resequence = True
+            name_q.save()
+        elif name_q.order != 1 or not name_q.is_required:
+            Question.objects.filter(pk=name_q.pk).update(order=1, is_required=True)
+            name_q.order = 1
+            name_q.is_required = True
+
+        if email_q is None:
+            email_q = Question(
                 form=self,
                 title="Email Address",
                 question_type="email",
                 is_required=True,
-                order=2
+                order=2,
             )
+            email_q._skip_resequence = True
+            email_q.save()
+        elif email_q.order != 2 or not email_q.is_required or email_q.question_type != "email":
+            Question.objects.filter(pk=email_q.pk).update(order=2, is_required=True, question_type="email")
+            email_q.order = 2
+            email_q.is_required = True
+
+        custom_qs = [q for q in qs if q.pk not in (name_q.pk, email_q.pk)]
+        custom_qs.sort(key=lambda q: (q.order if q.order >= 3 else 9999, q.pk))
+
+        for idx, cq in enumerate(custom_qs, start=3):
+            if cq.order != idx:
+                Question.objects.filter(pk=cq.pk).update(order=idx)
+                cq.order = idx
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        super().save(*args, **kwargs)
+        if is_new:
+            for builtin_title, builtin_type, builtin_order in (
+                ("Full Name", "text", 1),
+                ("Email Address", "email", 2),
+            ):
+                q = Question(
+                    form=self,
+                    title=builtin_title,
+                    question_type=builtin_type,
+                    is_required=True,
+                    order=builtin_order,
+                )
+                q._skip_resequence = True
+                q.save()
 
 
 QUESTION_TYPE_CHOICES = [
@@ -404,15 +460,47 @@ class Question(models.Model):
     )
     choices = models.TextField(blank=True, help_text="Only used if question type is 'Multiple choice'. Enter each option on a new line.")
     is_required = models.BooleanField(default=True, help_text="If checked, the applicant must answer this question.")
-    order = models.PositiveSmallIntegerField(default=0, help_text="Lower numbers appear first.")
+    order = models.PositiveSmallIntegerField(default=0, help_text="Automatically assigned sequential question number.")
 
     class Meta:
-        ordering = ["order"]
+        ordering = ["order", "id"]
         verbose_name = "Question"
         verbose_name_plural = "Questions"
 
     def __str__(self):
         return self.title
+
+    @property
+    def is_builtin_name(self):
+        return (self.title or "").strip().lower() in ("full name", "your name", "name") and self.order in (0, 1)
+
+    @property
+    def is_builtin_email(self):
+        t = (self.title or "").strip().lower()
+        return (t in ("email address", "email", "your email") or self.question_type == "email") and self.order in (0, 1, 2)
+
+    @property
+    def is_builtin(self):
+        return self.is_builtin_name or self.is_builtin_email
+
+    def save(self, *args, **kwargs):
+        skip_reseq = getattr(self, "_skip_resequence", False)
+        if not skip_reseq and self.pk is None and (self.title or "").strip().lower() not in ("full name", "email address"):
+            if not self.order or self.order < 3:
+                self.order = 9999
+        super().save(*args, **kwargs)
+        if not skip_reseq and self.form_id:
+            self.form.resequence_questions()
+            refreshed_order = Question.objects.filter(pk=self.pk).values_list("order", flat=True).first()
+            if refreshed_order is not None:
+                self.order = refreshed_order
+
+    def delete(self, *args, **kwargs):
+        parent_form = self.form if self.form_id else None
+        res = super().delete(*args, **kwargs)
+        if parent_form and parent_form.pk:
+            parent_form.resequence_questions()
+        return res
 
 
 class Answer(models.Model):

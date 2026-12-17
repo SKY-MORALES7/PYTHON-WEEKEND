@@ -14,14 +14,14 @@ class DynamicApplicationForm(forms.Form):
         if application_form is None:
             return
 
-        # Order questions so Full Name and Email always appear first
+        # Order questions so built-in Full Name (#1) and Email Address (#2) always appear first,
+        # followed by custom questions in exact sequential order (#3, #4, ...)
         questions = list(application_form.questions.all())
 
         def question_sort_key(q):
-            title_lower = q.title.lower()
-            if "name" in title_lower:
+            if q.is_builtin_name:
                 return (0, q.order, q.pk)
-            if q.question_type == "email" or "email" in title_lower:
+            if q.is_builtin_email:
                 return (1, q.order, q.pk)
             return (2, q.order, q.pk)
 
