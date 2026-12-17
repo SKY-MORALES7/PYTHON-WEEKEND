@@ -655,3 +655,32 @@ class BlogPostEmailNotificationTests(TestCase):
         ev_resp = self.client.get(f"/content/events/{ev.slug}/")
         self.assertEqual(ev_resp.status_code, 200)
         self.assertContains(ev_resp, "Local City Coffee Sponsor")
+
+    def test_blog_detail_section_heading_aligned_with_body(self):
+        from .models import BlogPost, BlogSection
+
+        post = BlogPost.objects.create(
+            title="Why Python?",
+            slug="why-python-alignment",
+            published=True,
+        )
+        BlogSection.objects.create(
+            post=post,
+            order=0,
+            heading="What Is Python?",
+            body="Python is a high-level, general-purpose programming language.",
+        )
+        BlogSection.objects.create(
+            post=post,
+            order=1,
+            heading="Why Learn Python?",
+            body="It is beginner-friendly and versatile.",
+        )
+
+        resp = self.client.get(f"/content/blog/{post.slug}/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, '<h2 class="font-display font-bold text-xl sm:text-2xl text-shield-navy">')
+        self.assertContains(resp, "What Is Python?")
+        self.assertNotContains(resp, "bg-py-blue")
+        self.assertNotContains(resp, "w-1 h-6")
+        self.assertNotContains(resp, "<hr")

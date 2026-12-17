@@ -60,7 +60,7 @@
   <header class="py-16 bg-py-light border-b border-gray-200">
     <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
       <a href="{% url 'content:blog_list' %}" class="text-py-blue text-sm hover:underline">← All posts</a>
-      <h1 class="font-display font-bold text-3xl sm:text-4xl text-py-navy mt-5 mb-4 leading-tight">
+      <h1 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy mt-5 mb-4 leading-tight">
         {{ post.title }}
       </h1>
       <div class="flex items-center gap-3 text-gray-400 text-sm">
@@ -89,8 +89,7 @@
     <div class="space-y-4">
 
       {% if section.heading %}
-      <h2 class="font-display font-bold text-xl sm:text-2xl text-py-navy flex items-center gap-3">
-        <span class="w-1 h-6 bg-py-blue rounded-full"></span>
+      <h2 class="font-display font-bold text-xl sm:text-2xl text-shield-navy">
         {{ section.heading }}
       </h2>
       {% endif %}
@@ -120,10 +119,6 @@
       {% endif %}
 
     </div>
-
-    {% if not forloop.last %}
-    <hr class="border-gray-200" />
-    {% endif %}
 
     {% empty %}
     {# No sections — only legacy content rendered above #}

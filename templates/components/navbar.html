@@ -54,6 +54,7 @@
 
         {% empty %}
           <!-- Full fallback menu when database menu items are empty -->
+          <a href="/" class="px-3 py-2 text-shield-navy hover:text-shield-blue transition-colors font-bold">Home</a>
           <a href="/events/" class="px-3 py-2 text-shield-navy hover:text-shield-blue transition-colors font-bold">Events</a>
 
           <div class="relative group">
@@ -109,22 +110,32 @@
   </div>
 
   <!-- Mobile Menu Drawer (Brutalist Styled) -->
-  <div id="mobile-menu" class="hidden md:hidden bg-white border-2 border-shield-navy shadow-brutal mx-4 my-2 p-4 font-mono text-sm uppercase">
+  <div id="mobile-menu" class="hidden md:hidden bg-white border-2 border-shield-navy shadow-brutal mx-4 my-2 p-4 font-mono text-sm uppercase" style="max-height: calc(100vh - 90px); overflow-y: auto;">
     <div class="space-y-2">
 
       {% for item in header_menu %}
 
         {% if item.child_items %}
-          <!-- Mobile dropdown group -->
-          <div class="border-b border-shield-navy/10 pb-2">
-            <p class="px-3 pt-2 pb-1 text-xs font-bold text-shield-blue tracking-wider">{{ item.label }}</p>
-            {% for child in item.child_items %}
-              <a href="{{ child.url }}"
-                 class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1"
-                 {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
-                {{ child.label }}
-              </a>
-            {% endfor %}
+          <!-- Mobile collapsible dropdown group -->
+          <div class="border-b border-shield-navy/10" data-mobile-dropdown>
+            <button type="button"
+                    data-mobile-dropdown-toggle
+                    aria-expanded="false"
+                    class="w-full flex items-center justify-between px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold uppercase transition-colors text-left">
+              <span>{{ item.label }}</span>
+              <svg data-mobile-dropdown-chevron class="w-4 h-4 opacity-50" style="transition: transform 0.2s ease;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </button>
+            <div data-mobile-dropdown-panel class="hidden" style="padding-bottom: 0.5rem;">
+              {% for child in item.child_items %}
+                <a href="{{ child.url }}"
+                   class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1"
+                   {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
+                  {{ child.label }}
+                </a>
+              {% endfor %}
+            </div>
           </div>
 
         {% elif item.label == "Contact Us" %}
@@ -144,28 +155,44 @@
         {% endif %}
 
       {% empty %}
+        <a href="/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors border-b border-shield-navy/10">Home</a>
         <a href="/events/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors border-b border-shield-navy/10">Events</a>
 
-        <div class="border-b border-shield-navy/10 pb-2">
-          <p class="px-3 pt-2 pb-1 text-xs font-bold text-shield-blue tracking-wider">Volunteer</p>
-          <a href="/applications/organize/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Organise a Workshop</a>
-          <a href="/coaches/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Become a Coach</a>
-          <a href="/contribute/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Contribute</a>
+        <div class="border-b border-shield-navy/10" data-mobile-dropdown>
+          <button type="button" data-mobile-dropdown-toggle aria-expanded="false" class="w-full flex items-center justify-between px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold uppercase transition-colors text-left">
+            <span>Volunteer</span>
+            <svg data-mobile-dropdown-chevron class="w-4 h-4 opacity-50" style="transition: transform 0.2s ease;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div data-mobile-dropdown-panel class="hidden" style="padding-bottom: 0.5rem;">
+            <a href="/applications/organize/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Organise a Workshop</a>
+            <a href="/coaches/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Become a Coach</a>
+            <a href="/contribute/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Contribute</a>
+          </div>
         </div>
 
         <a href="/resources/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors border-b border-shield-navy/10">Resources</a>
 
-        <div class="border-b border-shield-navy/10 pb-2">
-          <p class="px-3 pt-2 pb-1 text-xs font-bold text-shield-blue tracking-wider">Support Us</p>
-          <a href="/support/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Support a Workshop</a>
-          <a href="/partners/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Our Partners</a>
-          <a href="/sponsors/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Corporate Sponsorships</a>
+        <div class="border-b border-shield-navy/10" data-mobile-dropdown>
+          <button type="button" data-mobile-dropdown-toggle aria-expanded="false" class="w-full flex items-center justify-between px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold uppercase transition-colors text-left">
+            <span>Support Us</span>
+            <svg data-mobile-dropdown-chevron class="w-4 h-4 opacity-50" style="transition: transform 0.2s ease;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div data-mobile-dropdown-panel class="hidden" style="padding-bottom: 0.5rem;">
+            <a href="/support/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Support a Workshop</a>
+            <a href="/partners/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Our Partners</a>
+            <a href="/sponsors/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Corporate Sponsorships</a>
+          </div>
         </div>
 
-        <div class="border-b border-shield-navy/10 pb-2">
-          <p class="px-3 pt-2 pb-1 text-xs font-bold text-shield-blue tracking-wider">What's New?</p>
-          <a href="/content/blog/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Our Blog</a>
-          <a href="/newsletter/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Newsletter</a>
+        <div class="border-b border-shield-navy/10" data-mobile-dropdown>
+          <button type="button" data-mobile-dropdown-toggle aria-expanded="false" class="w-full flex items-center justify-between px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold uppercase transition-colors text-left">
+            <span>What's New?</span>
+            <svg data-mobile-dropdown-chevron class="w-4 h-4 opacity-50" style="transition: transform 0.2s ease;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div data-mobile-dropdown-panel class="hidden" style="padding-bottom: 0.5rem;">
+            <a href="/content/blog/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Our Blog</a>
+            <a href="/newsletter/" class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1">Newsletter</a>
+          </div>
         </div>
 
         <a href="/contact/" class="block mx-1 my-3 px-4 py-3 bg-shield-ice border-2 border-shield-navy text-shield-navy font-bold text-center tracking-widest shadow-brutal-sm hover:shadow-brutal-hover hover:translate-x-[1px] hover:translate-y-[1px] transition-all">Contact Us</a>
@@ -176,13 +203,48 @@
 </nav>
 
 <script>
-  const toggle = document.getElementById('mobile-menu-toggle');
-  const menu = document.getElementById('mobile-menu');
-  const hamburger = document.getElementById('hamburger-icon');
-  const close = document.getElementById('close-icon');
-  toggle.addEventListener('click', () => {
-    menu.classList.toggle('hidden');
-    hamburger.classList.toggle('hidden');
-    close.classList.toggle('hidden');
-  });
+  (function () {
+    const toggle = document.getElementById('mobile-menu-toggle');
+    const menu = document.getElementById('mobile-menu');
+    const hamburger = document.getElementById('hamburger-icon');
+    const closeIcon = document.getElementById('close-icon');
+
+    function closeAllMobileDropdowns(exceptGroup) {
+      if (!menu) return;
+      menu.querySelectorAll('[data-mobile-dropdown]').forEach((group) => {
+        if (group === exceptGroup) return;
+        const btn = group.querySelector('[data-mobile-dropdown-toggle]');
+        const panel = group.querySelector('[data-mobile-dropdown-panel]');
+        const chevron = group.querySelector('[data-mobile-dropdown-chevron]');
+        if (panel) panel.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        if (chevron) chevron.style.transform = '';
+      });
+    }
+
+    if (toggle && menu) {
+      toggle.addEventListener('click', () => {
+        const willHide = !menu.classList.contains('hidden');
+        menu.classList.toggle('hidden');
+        if (hamburger) hamburger.classList.toggle('hidden');
+        if (closeIcon) closeIcon.classList.toggle('hidden');
+        if (willHide) closeAllMobileDropdowns(null);
+      });
+
+      menu.querySelectorAll('[data-mobile-dropdown]').forEach((group) => {
+        const btn = group.querySelector('[data-mobile-dropdown-toggle]');
+        const panel = group.querySelector('[data-mobile-dropdown-panel]');
+        const chevron = group.querySelector('[data-mobile-dropdown-chevron]');
+        if (!btn || !panel) return;
+
+        btn.addEventListener('click', () => {
+          const isOpening = panel.classList.contains('hidden');
+          closeAllMobileDropdowns(group);
+          panel.classList.toggle('hidden', !isOpening);
+          btn.setAttribute('aria-expanded', isOpening ? 'true' : 'false');
+          if (chevron) chevron.style.transform = isOpening ? 'rotate(180deg)' : '';
+        });
+      });
+    }
+  })();
 </script>

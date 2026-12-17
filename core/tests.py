@@ -196,18 +196,26 @@ class HomePageRestructureTests(TestCase):
         # Dispatch archives hidden when < 4 published blog posts
         self.assertNotIn("See the Python Weekend Dispatch archives", html0)
 
-        # Check Events appears before Volunteer, Resources, and Support Us in navbar
+        # Check Home appears right before Events, Volunteer, Resources, and Support Us in navbar
         nav_end = html0.index("</nav>")
         nav_html = html0[:nav_end]
         self.assertTrue(
-            nav_html.index("Events")
+            nav_html.index("Home")
+            < nav_html.index("Events")
             < nav_html.index("Volunteer")
             < nav_html.index("Resources")
             < nav_html.index("Support Us")
         )
+        # Mobile submenu panels start collapsed behind clickable parent toggle buttons
+        self.assertIn("data-mobile-dropdown-toggle", nav_html)
+        self.assertIn('aria-expanded="false"', nav_html)
+        self.assertIn('data-mobile-dropdown-panel class="hidden', nav_html)
         # Also verify DB WebsiteMenuItem orders match
+        home_item = WebsiteMenuItem.objects.get(position="header", parent__isnull=True, label="Home")
         ev_item = WebsiteMenuItem.objects.get(position="header", parent__isnull=True, label="Events")
         sup_item = WebsiteMenuItem.objects.get(position="header", parent__isnull=True, label="Support Us")
+        self.assertEqual(home_item.url, "/")
+        self.assertEqual(home_item.order, 0)
         self.assertEqual(ev_item.order, 1)
         self.assertEqual(sup_item.order, 4)
 

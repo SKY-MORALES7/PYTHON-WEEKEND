@@ -135,6 +135,7 @@ class MenuItemFallback:
 
 def _get_default_header_menu():
     return [
+        MenuItemFallback("Home", "/"),
         MenuItemFallback("Events", "/events/"),
         MenuItemFallback("Volunteer", "#", [
             MenuItemFallback("Organise a Workshop", "/applications/organize/"),
@@ -160,6 +161,7 @@ def _seed_header_menu_items_to_db():
         from content.models import WebsiteMenuItem
         if WebsiteMenuItem.objects.filter(position="header").exists():
             return
+        WebsiteMenuItem.objects.create(label="Home", url="/", position="header", order=0)
         WebsiteMenuItem.objects.create(label="Events", url="/events/", position="header", order=1)
 
         s2 = WebsiteMenuItem.objects.create(label="Volunteer", url="#", position="header", order=2)
