@@ -455,13 +455,6 @@ class QuestionAdmin(admin.ModelAdmin):
     @admin.display(description="Question #", ordering="order")
     def question_number(self, obj):
         num = obj.order or "—"
-        if obj.is_builtin:
-            return format_html(
-                '<strong>Question {}</strong> <span style="display:inline-block;margin-left:4px;padding:1px 6px;'
-                'font-size:10px;font-weight:800;text-transform:uppercase;background:#e0f2fe;color:#0369a1;'
-                'border:1px solid #0284c7;border-radius:3px;">Built-in</span>',
-                num,
-            )
         return format_html("<strong>Question {}</strong>", num)
 
     @admin.display(description="Event", ordering="form__event__title")
