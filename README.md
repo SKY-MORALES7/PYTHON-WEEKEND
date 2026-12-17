@@ -157,6 +157,13 @@ Open **http://127.0.0.1:8000/** in your browser.
 
 ---
 
+## Documentation
+
+- **[Participant Portal Guide](docs/PARTICIPANT_PORTAL_GUIDE.md)** — How approved attendees sign in, use their digital check-in pass, access online meeting links & schedules, browse the Learning Hub, manage notifications, and update profile/security settings (`/portal/`).
+- **[Organizer & Superadmin Dashboard Guide](docs/ORGANIZER_ADMIN_GUIDE.md)** — End-to-end guide to role permissions, 5-step organizer onboarding, managing in-person & online workshops, building application forms, reviewing applicants & answers, curating community resources, and Superadmin CMS, blog, newsletter, and notification tools (`/admin/`).
+
+---
+
 ## Acknowledgments & Design Attribution
 
 - Python Weekend was inspired by community workshop models like **[Django Girls](https://djangogirls.org/)**, building on lessons of patient mentorship and accessible beginner learning.
