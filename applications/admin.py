@@ -468,8 +468,14 @@ class QuestionAdmin(admin.ModelAdmin):
         return ro
 
     def has_delete_permission(self, request, obj=None):
+        # Block deleting the built-in Full Name / Email Address questions only when working
+        # directly on Questions. Deleting a whole Event or Form must still be able to cascade
+        # to its questions, so that permission check is left alone.
         if obj is not None and obj.is_builtin:
-            return False
+            match = getattr(request, "resolver_match", None)
+            url_name = getattr(match, "url_name", "") or ""
+            if not url_name or url_name.startswith("applications_question_"):
+                return False
         return super().has_delete_permission(request, obj=obj)
 
     def delete_queryset(self, request, queryset):

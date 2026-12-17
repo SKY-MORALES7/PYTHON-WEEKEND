@@ -787,3 +787,130 @@ class ParticipantPortalTests(TestCase):
         )
         self.assertEqual(resp_other.status_code, 302)
         self.assertTrue(EventApplication.objects.filter(event=other_event, email__iexact="coorg@example.com").exists())
+
+    def test_superadmin_can_delete_event_and_form_while_builtin_questions_stay_protected(self):
+        from django.contrib.admin.sites import site as admin_site
+        from django.test import RequestFactory
+        from .models import Answer, PortalNotification
+
+        superuser = User.objects.create_superuser("super_del", "superdel@example.com", "StrongPass123!")
+        self.client.login(username="super_del", password="StrongPass123!")
+
+        # 1. Deleting an Event via bulk action (delete_selected) on /admin/content/event/
+        ev_bulk = Event.objects.create(
+            title="Python Weekend - Bulk Delete Test",
+            slug="pw-bulk-delete",
+            published=True,
+            start_date=timezone.now() + timezone.timedelta(days=30),
+            end_date=timezone.now() + timezone.timedelta(days=32),
+        )
+        bulk_form = Form.objects.create(event=ev_bulk, text_header="Apply Bulk", is_open=True)
+        bulk_q_name = bulk_form.questions.get(title="Full Name")
+        bulk_q_custom = Question.objects.create(form=bulk_form, title="Favorite editor?", question_type="text")
+        bulk_app = EventApplication.objects.create(
+            event=ev_bulk, form=bulk_form, full_name="Test Applicant", email="bulk@example.com"
+        )
+        Answer.objects.create(application=bulk_app, question=bulk_q_name, applicant_email="bulk@example.com", answer="Test Applicant")
+        Answer.objects.create(application=bulk_app, question=bulk_q_custom, applicant_email="bulk@example.com", answer="VS Code")
+        PortalNotification.objects.create(
+            title="Bulk Event Notice", message="Hello", audience="event", event=ev_bulk, is_active=True
+        )
+
+        bulk_confirm = self.client.post(
+            "/admin/content/event/",
+            {"action": "delete_selected", "_selected_action": [str(ev_bulk.pk)]},
+        )
+        self.assertEqual(bulk_confirm.status_code, 200)
+        self.assertContains(bulk_confirm, "Are you sure you want to delete")
+        self.assertContains(bulk_confirm, 'name="post" value="yes"')
+        self.assertNotContains(bulk_confirm, "Cannot delete event")
+        self.assertNotContains(bulk_confirm, "doesn&#x27;t have permission")
+
+        bulk_exec = self.client.post(
+            "/admin/content/event/",
+            {"action": "delete_selected", "_selected_action": [str(ev_bulk.pk)], "post": "yes"},
+        )
+        self.assertEqual(bulk_exec.status_code, 302)
+        self.assertFalse(Event.objects.filter(pk=ev_bulk.pk).exists())
+        self.assertFalse(Form.objects.filter(pk=bulk_form.pk).exists())
+        self.assertFalse(Question.objects.filter(form_id=bulk_form.pk).exists())
+        self.assertFalse(EventApplication.objects.filter(pk=bulk_app.pk).exists())
+
+        # 2. Deleting a single Event via /admin/content/event/<pk>/delete/
+        ev_single = Event.objects.create(
+            title="Python Weekend - Single Delete Test",
+            slug="pw-single-delete",
+            published=True,
+            start_date=timezone.now() + timezone.timedelta(days=35),
+            end_date=timezone.now() + timezone.timedelta(days=37),
+        )
+        single_form = Form.objects.create(event=ev_single, text_header="Apply Single", is_open=True)
+
+        single_confirm = self.client.get(f"/admin/content/event/{ev_single.pk}/delete/")
+        self.assertEqual(single_confirm.status_code, 200)
+        self.assertContains(single_confirm, "Are you sure you want to delete")
+        self.assertContains(single_confirm, 'name="post" value="yes"')
+        self.assertNotContains(single_confirm, "Cannot delete event")
+
+        single_exec = self.client.post(f"/admin/content/event/{ev_single.pk}/delete/", {"post": "yes"})
+        self.assertEqual(single_exec.status_code, 302)
+        self.assertFalse(Event.objects.filter(pk=ev_single.pk).exists())
+        self.assertFalse(Form.objects.filter(pk=single_form.pk).exists())
+
+        # 3. Deleting a Form directly (single delete & bulk action) also cascades to its built-in questions
+        form_single = Form.objects.create(event=self.event, text_header="Form Single Delete", is_open=True)
+        form_confirm = self.client.get(f"/admin/applications/form/{form_single.pk}/delete/")
+        self.assertEqual(form_confirm.status_code, 200)
+        self.assertContains(form_confirm, "Are you sure you want to delete")
+        self.assertContains(form_confirm, 'name="post" value="yes"')
+
+        form_exec = self.client.post(f"/admin/applications/form/{form_single.pk}/delete/", {"post": "yes"})
+        self.assertEqual(form_exec.status_code, 302)
+        self.assertFalse(Form.objects.filter(pk=form_single.pk).exists())
+
+        form_bulk = Form.objects.create(event=self.event, text_header="Form Bulk Delete", is_open=True)
+        form_bulk_exec = self.client.post(
+            "/admin/applications/form/",
+            {"action": "delete_selected", "_selected_action": [str(form_bulk.pk)], "post": "yes"},
+        )
+        self.assertEqual(form_bulk_exec.status_code, 302)
+        self.assertFalse(Form.objects.filter(pk=form_bulk.pk).exists())
+
+        # 4. Built-in Full Name & Email Address questions remain protected from direct deletion in Questions admin
+        protected_form = Form.objects.create(event=self.event, text_header="Protected Questions Form", is_open=True)
+        q_name = protected_form.questions.get(title="Full Name")
+        q_email = protected_form.questions.get(title="Email Address")
+        custom_q1 = Question.objects.create(form=protected_form, title="Custom Q1", question_type="text")
+        custom_q2 = Question.objects.create(form=protected_form, title="Custom Q2", question_type="text")
+
+        self.assertEqual(self.client.get(f"/admin/applications/question/{q_name.pk}/delete/").status_code, 403)
+        self.assertEqual(self.client.get(f"/admin/applications/question/{q_email.pk}/delete/").status_code, 403)
+
+        q_change = self.client.get(f"/admin/applications/question/{q_name.pk}/change/")
+        self.assertEqual(q_change.status_code, 200)
+        self.assertNotContains(q_change, f"/admin/applications/question/{q_name.pk}/delete/")
+
+        q_bulk_blocked = self.client.post(
+            "/admin/applications/question/",
+            {"action": "delete_selected", "_selected_action": [str(q_name.pk)]},
+        )
+        self.assertEqual(q_bulk_blocked.status_code, 200)
+        self.assertContains(q_bulk_blocked, "Cannot delete Question")
+        self.assertTrue(Question.objects.filter(pk=q_name.pk).exists())
+
+        # Direct call without resolver_match defaults to protected
+        rf_req = RequestFactory().get("/admin/applications/question/")
+        rf_req.user = superuser
+        self.assertFalse(admin_site._registry[Question].has_delete_permission(rf_req, q_name))
+
+        # Custom question can still be deleted directly and resequences remaining questions
+        custom_confirm = self.client.get(f"/admin/applications/question/{custom_q1.pk}/delete/")
+        self.assertEqual(custom_confirm.status_code, 200)
+        self.assertContains(custom_confirm, "Are you sure you want to delete")
+        self.assertContains(custom_confirm, 'name="post" value="yes"')
+
+        custom_exec = self.client.post(f"/admin/applications/question/{custom_q1.pk}/delete/", {"post": "yes"})
+        self.assertEqual(custom_exec.status_code, 302)
+        self.assertFalse(Question.objects.filter(pk=custom_q1.pk).exists())
+        custom_q2.refresh_from_db()
+        self.assertEqual(custom_q2.order, 3)
