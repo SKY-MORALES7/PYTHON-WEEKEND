@@ -111,11 +111,13 @@
         <div class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal flex flex-col items-center justify-between min-h-[150px] text-center overflow-hidden">
         {% endif %}
 
-          <div class="flex-1 flex items-center justify-center w-full mb-3">
+          <div class="flex-1 flex items-center justify-center w-full mb-4">
             {% if sponsor.logo %}
-            <img src="{{ sponsor.logo.url }}" alt="{{ sponsor.name }}" class="max-h-14 max-w-full object-contain" loading="lazy" />
+            <img src="{{ sponsor.logo.url }}" alt="{{ sponsor.name }}"
+                 style="display:block; height:112px; width:auto; max-width:100%; object-fit:contain;"
+                 loading="lazy" />
             {% else %}
-            <span class="font-display font-bold text-2xl text-shield-navy uppercase tracking-wider">
+            <span class="font-display font-bold text-3xl text-shield-navy uppercase tracking-wider">
               {{ sponsor.name }}
             </span>
             {% endif %}
