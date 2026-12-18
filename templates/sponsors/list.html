@@ -102,34 +102,24 @@
         </p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:1.5rem;">
         {% for sponsor in group.sponsors %}
         {% if sponsor.website %}
-        <a href="{{ sponsor.website }}" target="_blank" rel="noopener sponsored"
-           class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all flex flex-col items-center justify-between min-h-[150px] text-center group overflow-hidden">
+        <a href="{{ sponsor.website }}" target="_blank" rel="noopener sponsored" title="{{ sponsor.name }}"
+           class="inline-block group transition-all hover:translate-x-[2px] hover:translate-y-[2px]">
         {% else %}
-        <div class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal flex flex-col items-center justify-between min-h-[150px] text-center group overflow-hidden">
+        <div title="{{ sponsor.name }}" class="inline-block group">
         {% endif %}
-
-          <div class="flex-1 flex items-center justify-center w-full mb-3">
-            {% if sponsor.logo %}
-            <img src="{{ sponsor.logo.url }}" alt="{{ sponsor.name }}" class="max-h-14 max-w-full object-contain grayscale group-hover:grayscale-0 transition-all duration-300" loading="lazy" />
-            {% else %}
-            <span class="font-display font-bold text-2xl text-shield-navy uppercase tracking-wider group-hover:text-shield-blue transition-colors">
-              {{ sponsor.name }}
-            </span>
-            {% endif %}
-          </div>
-
-          <span class="font-mono text-[10px] font-bold uppercase tracking-widest border border-shield-navy mb-2"
-                style="background-color: {{ group.bg }}; color: {{ group.fg }}; padding: 0.15rem 0.55rem;">
-            {{ group.label }} Sponsor
+          {% if sponsor.logo %}
+          <img src="{{ sponsor.logo.url }}" alt="{{ sponsor.name }}"
+               class="transition-all"
+               style="display:block; height:136px; width:auto; max-width:280px; object-fit:contain; border:2px solid #16213E; border-radius:0;"
+               loading="lazy" />
+          {% else %}
+          <span class="font-display font-bold text-2xl text-shield-navy uppercase tracking-wider group-hover:text-shield-blue transition-colors inline-block"
+                style="border:2px solid #16213E; border-radius:0; padding:0.75rem 1.25rem; background:#ffffff;">
+            {{ sponsor.name }}
           </span>
-
-          {% if sponsor.tagline %}
-          <p class="font-body text-shield-navy text-xs font-semibold leading-relaxed border-t-2 border-shield-navy/20 pt-3 w-full">
-            {{ sponsor.tagline }}
-          </p>
           {% endif %}
         {% if sponsor.website %}
         </a>

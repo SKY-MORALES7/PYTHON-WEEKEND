@@ -131,6 +131,60 @@ class MenuItemFallback:
         self.url = url
         self.child_items = child_items or []
         self.open_in_new_tab = open_in_new_tab
+        self.is_current = False
+
+
+_NAV_ALIAS_GROUPS = (
+    ("/events", "/content/events"),
+    ("/blog", "/content/blog"),
+    ("/applications/organize", "/organize", "/organise", "/apply/organize", "/apply/organise"),
+    ("/support", "/support-us"),
+    ("/code-of-conduct", "/coc"),
+)
+
+
+def _normalize_nav_path(raw_url):
+    if not raw_url:
+        return ""
+    path = raw_url.split("?", 1)[0].split("#", 1)[0].strip()
+    if not path or path.startswith(("http://", "https://", "mailto:", "tel:")):
+        return ""
+    if not path.startswith("/"):
+        return ""
+    if path != "/":
+        path = path.rstrip("/")
+    return path
+
+
+def _url_matches_current_path(menu_url, current_path):
+    target = _normalize_nav_path(menu_url)
+    current = _normalize_nav_path(current_path)
+    if not target or not current:
+        return False
+    if target == "/":
+        return current == "/"
+
+    candidates = [target]
+    for group in _NAV_ALIAS_GROUPS:
+        if target in group:
+            candidates = list(group)
+            break
+
+    for prefix in candidates:
+        if current == prefix or current.startswith(prefix + "/"):
+            return True
+    return False
+
+
+def _attach_active_flags(menu_items, current_path):
+    for item in menu_items:
+        children = getattr(item, "child_items", None) or []
+        child_active = False
+        for child in children:
+            child.is_current = _url_matches_current_path(getattr(child, "url", ""), current_path)
+            if child.is_current:
+                child_active = True
+        item.is_current = child_active or _url_matches_current_path(getattr(item, "url", ""), current_path)
 
 
 def _get_default_header_menu():
@@ -240,6 +294,10 @@ def _get_menu_items(position, request=None):
                 result = _get_default_header_menu()
         except Exception:
             result = _get_default_header_menu()
+
+    if position == "header":
+        current_path = getattr(request, "path", "") if request is not None else ""
+        _attach_active_flags(result, current_path)
 
     if request is not None:
         setattr(request, req_attr, result)

@@ -811,4 +811,22 @@ button:hover .btn-arrow-3d {
   color: #16213e !important;
 }
 
-
+/* ═══════════════════════════════════════════════════════
+   ACTIVE NAVBAR LINK UNDERLINE
+   ═══════════════════════════════════════════════════════ */
+.pw-nav-active {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2.5px !important;
+  text-underline-offset: 6px !important;
+  text-decoration-color: #16213e !important;
+  color: #306998 !important;
+}
+.pw-nav-active-cta {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 4px !important;
+  text-decoration-color: #16213e !important;
+}
+
+
+
