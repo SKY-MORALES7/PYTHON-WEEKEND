@@ -188,21 +188,25 @@
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
       {% for partner in community_partners %}
       <a href="{{ partner.website|default:'#' }}" target="_blank" rel="noopener sponsored"
-         class="bg-white border-2.5 border-shield-navy p-6 shadow-brutal hover:shadow-brutal-hover hover:-translate-y-1 hover:border-shield-blue transition-all duration-300 flex flex-col items-center justify-center min-h-[120px] group overflow-hidden relative">
-        <div class="absolute inset-0 bg-gradient-to-r from-[#4B8BBE]/15 via-transparent to-[#FFD43B]/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
-        <div class="flex-1 flex items-center justify-center w-full mb-2">
+         class="bg-white border-2.5 border-shield-navy shadow-brutal flex flex-col items-center overflow-hidden">
+        <div class="w-full overflow-hidden flex items-center justify-center"
+             style="position: relative; flex: 1 1 auto; min-height: 130px; border-bottom: 2px solid #16213e;">
           {% if partner.logo %}
-          <img src="{{ partner.logo.url }}" alt="{{ partner.name }}" class="max-h-12 max-w-full object-contain grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-300 relative z-10" loading="lazy" />
+          <img src="{{ partner.logo.url }}" alt="{{ partner.name }}"
+               style="position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center;"
+               loading="lazy" />
           {% else %}
-          <span class="font-display font-bold text-base text-shield-navy uppercase tracking-wider group-hover:text-shield-blue transition-colors relative z-10">
+          <span class="font-display font-bold text-base text-shield-navy uppercase tracking-wider px-3">
             {{ partner.name }}
           </span>
           {% endif %}
         </div>
-        <span class="font-mono text-[9px] font-bold uppercase tracking-wider border border-shield-navy relative z-10"
-              style="background-color: #306998; color: #FFFFFF; padding: 0.1rem 0.45rem;">
-          Community
-        </span>
+        <div class="w-full flex items-center justify-center" style="padding: 0.65rem 0.75rem;">
+          <span class="font-mono text-[9px] font-bold uppercase tracking-wider border border-shield-navy"
+                style="background-color: #306998; color: #FFFFFF; padding: 0.1rem 0.45rem;">
+            Community
+          </span>
+        </div>
       </a>
       {% endfor %}
     </div>
