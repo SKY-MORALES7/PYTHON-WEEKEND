@@ -1,5 +1,20 @@
 {% load static content_tags %}
 {% get_menu "header" as header_menu %}
+<style>
+  .pw-nav-active {
+    text-decoration: underline !important;
+    text-decoration-thickness: 3px !important;
+    text-underline-offset: 6px !important;
+    text-decoration-color: #16213e !important;
+    color: #306998 !important;
+  }
+  .pw-nav-active-cta {
+    text-decoration: underline !important;
+    text-decoration-thickness: 2.5px !important;
+    text-underline-offset: 4px !important;
+    text-decoration-color: #16213e !important;
+  }
+</style>
 <nav class="bg-white border-b-2 border-shield-navy sticky top-0 z-50 h-[70px]">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between h-16 py-6">

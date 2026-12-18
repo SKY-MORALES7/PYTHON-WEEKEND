@@ -146,14 +146,25 @@ _NAV_ALIAS_GROUPS = (
 def _normalize_nav_path(raw_url):
     if not raw_url:
         return ""
-    path = raw_url.split("?", 1)[0].split("#", 1)[0].strip()
-    if not path or path.startswith(("http://", "https://", "mailto:", "tel:")):
+    cleaned = raw_url.strip()
+    if not cleaned or cleaned == "#" or cleaned.startswith(("mailto:", "tel:", "javascript:")):
         return ""
-    if not path.startswith("/"):
-        return ""
+    if cleaned.startswith(("http://", "https://")):
+        from urllib.parse import urlparse
+        parsed = urlparse(cleaned)
+        host = (parsed.netloc or "").lower()
+        if "pythonweekend" not in host and not host.startswith(("127.0.0.1", "localhost")):
+            return ""
+        path = parsed.path or "/"
+    else:
+        path = cleaned.split("?", 1)[0].split("#", 1)[0].strip()
+        if not path:
+            return ""
+        if not path.startswith("/"):
+            path = "/" + path
     if path != "/":
         path = path.rstrip("/")
-    return path
+    return path.lower()
 
 
 def _url_matches_current_path(menu_url, current_path):
