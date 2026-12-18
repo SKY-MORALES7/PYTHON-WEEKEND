@@ -44,7 +44,17 @@
   .code-copy-btn:hover { color: #4B8BBE; border-color: rgba(75, 139, 190, 0.5); }
   .code-copy-btn.copied { color: #4ade80; border-color: rgba(74,222,128,0.4); }
 
+  .blog-sections > .blog-section + .blog-section {
+    margin-top: 2rem;
+  }
+  .blog-section-heading {
+    margin-bottom: 0.4rem;
+  }
+  .blog-section-image {
+    margin-top: 1rem;
+  }
   .section-body p {
+    margin-top: 0;
     margin-bottom: 1rem;
     line-height: 1.75;
     color: #4a4a4a;
@@ -57,10 +67,10 @@
 <article class="bg-white min-h-screen">
 
   <!-- ── HEADER ── -->
-  <header class="py-16 bg-py-light border-b border-gray-200">
+  <header class="bg-py-light border-b border-gray-200" style="padding-top: 2.5rem; padding-bottom: 1.5rem;">
     <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
       <a href="{% url 'content:blog_list' %}" class="text-py-blue text-sm hover:underline">← All posts</a>
-      <h1 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy mt-5 mb-4 leading-tight">
+      <h1 class="font-display font-bold text-3xl sm:text-4xl text-shield-navy mt-4 mb-3 leading-tight">
         {{ post.title }}
       </h1>
       <div class="flex items-center gap-3 text-gray-400 text-sm">
@@ -75,21 +85,21 @@
 
   <!-- ── COVER IMAGE ── -->
   {% if post.cover_image %}
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8" style="padding-top: 1.25rem;">
     <img src="{{ post.cover_image.url }}" alt="{{ post.title }}"
          class="rounded-xl w-full object-cover max-h-80 border border-gray-200" />
   </div>
   {% endif %}
 
   <!-- ── BODY ── -->
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-14">
+  <div class="blog-sections max-w-3xl mx-auto px-4 sm:px-6 lg:px-8" style="padding-top: 1.75rem; padding-bottom: 3rem;">
 
     <!-- Sections -->
     {% for section in post.sections.all %}
-    <div class="space-y-4">
+    <div class="blog-section">
 
       {% if section.heading %}
-      <h2 class="font-display font-bold text-xl sm:text-2xl text-shield-navy">
+      <h2 class="blog-section-heading font-display font-bold text-xl sm:text-2xl text-shield-navy">
         {{ section.heading }}
       </h2>
       {% endif %}
@@ -101,7 +111,7 @@
       {% endif %}
 
       {% if section.image %}
-      <div class="pt-2">
+      <div class="blog-section-image">
         <img src="{{ section.image.url }}" alt="{{ section.heading|default:post.title }}"
              class="rounded-xl w-full object-cover max-h-80 border border-gray-200"
              loading="lazy" />
