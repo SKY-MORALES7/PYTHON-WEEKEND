@@ -137,31 +137,31 @@ Superadmins open **`/admin/applications/organizerapplication/`** to review submi
 Approving a pending `OrganizerApplication` runs an automated provisioning pipeline:
 
 1. **Syncs the `Organizers` Group**: Ensures the group exists and has permissions on all 12 organizer models.
-2. **Provisions Accounts for Lead & Team Members**:
-   - For the lead organizer and every team member with a valid email:
-     - If no account exists for that email, creates a new staff `User` (`username = <CleanedFirstName><100–999>`, temporary `password = admin<1000–9999>`, `is_staff=True`, `is_superuser=False`).
-     - If a `User` already exists (e.g., a returning organizer or former participant), promotes `is_staff=True` while preserving their existing password and superuser status.
-   - Adds every account to the **`Organizers`** group.
+2. **Provisions an Admin Account for the Lead Organizer Only**:
+   - If no account exists for the lead organizer's email, creates a new staff `User` (`username = <CleanedFirstName><100–999>`, temporary `password = admin<1000–9999>`, `is_staff=True`, `is_superuser=False`).
+   - If a `User` already exists (e.g., a returning organizer or former participant), promotes `is_staff=True` while preserving their existing password and superuser status.
+   - Adds the lead organizer to the **`Organizers`** group.
+   - **Co-Organizers** listed in `team_members` are **not** automatically issued Admin accounts or default passwords.
 3. **Creates a Pre-Configured Draft Event**:
    - Creates an unpublished **`Event`** (`published=False`) titled `Python Weekend - <Location>` with a unique slug (`python-weekend-<location>`).
-   - Sets `owner` to the lead organizer and attaches all team members to `co_organizers`.
+   - Sets `owner` to the lead organizer.
    - Copies **`workshop_type`** (`in_person` or `remote`) and **`expected_attendees`** directly from the application.
    - Pre-fills placeholder dates (`start_date = +60 days`, `end_date = +62 days`) ready for the organizer to update.
-4. **Dispatches Welcome Emails via Resend**:
-   - Emails the lead organizer and every co-organizer in a background thread with their role label (*Lead Organizer* vs. *Co-Organizer*), direct `/admin/` login URL, username, and either their temporary password (with a security notice to change it at `/admin/password_change/`) or a note to sign in with their existing password.
+4. **Dispatches Personalized Approval Emails via Resend**:
+   - **Lead Organizer** receives their direct `/admin/` login URL, username, and either their temporary password (with a security notice to change it at `/admin/password_change/`) or a note to sign in with their existing password.
+   - **Co-Organizers** receive an approval update congratulating them and letting them know that **backend access has been given to the Lead Organizer** to manage the event, along with the Lead Organizer's name and email for coordination.
 
 #### What Happens on Rejection
 
 - Politely emails the lead organizer and any listed team members informing them the application was not approved.
 - Creates **no** user accounts and **no** draft events.
 
-### Step C: Managing & Removing Co-Organizers
+### Step C: Managing & Removing Co-Organizers (Superadmin Only)
 
-Inside any event at **`Content → Events → <Event>`**, the **`Co organizers`** horizontal filter widget controls who shares management access to that workshop:
+The **`Co organizers`** selector on `Content → Events → <Event>` is visible **only to Superadmins** (hidden from regular Organizers):
 
-- The available list shows active, non-superuser user accounts (automatically excluding system accounts `admin` and `render`, as well as the event's `owner`).
-- Adding a user to `co_organizers` grants them access to manage that event, its forms, questions, answers, applications, photos, coaches, and sponsors (note: ensure the user is active, `is_staff=True`, and in the `Organizers` group if adding someone who wasn't originally provisioned through an organizer application).
-- **Removing a Co-Organizer**: When you remove someone from `co_organizers` and click **Save**:
+- If a Lead Organizer ever requests backend access for a Co-Organizer, a **Superadmin** creates (or opens) the Co-Organizer's account under **`Authentication and Authorization → Users`**, enables **Staff status (`is_staff=True`)**, assigns them to the **`Organizers`** group, and adds them to **`Co organizers`** on the Event.
+- **Removing a Co-Organizer**: When a Superadmin removes someone from `co_organizers` and clicks **Save**:
   1. The platform emails them a notification that they have been removed as a co-organizer for that event.
   2. If that user is **not** a superuser and no longer owns or co-organizes **any** remaining events, the system **automatically revokes `is_staff=False`** so they can no longer log into `/admin/`.
 

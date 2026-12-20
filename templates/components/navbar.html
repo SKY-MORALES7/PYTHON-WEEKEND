@@ -42,7 +42,7 @@
               <div class="absolute top-full left-0 mt-1 w-52 bg-white border-2 border-shield-navy shadow-brutal py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
                 {% for child in item.child_items %}
                   <a href="{{ child.url }}"
-                     class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold {% if child.is_current %}pw-nav-active{% endif %}"
+                     class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold"
                      {% if child.is_current %}aria-current="page"{% endif %}
                      {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
                     {{ child.label }}
@@ -148,7 +148,7 @@
             <div data-mobile-dropdown-panel class="hidden" style="padding-bottom: 0.5rem;">
               {% for child in item.child_items %}
                 <a href="{{ child.url }}"
-                   class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1 {% if child.is_current %}pw-nav-active{% endif %}"
+                   class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1"
                    {% if child.is_current %}aria-current="page"{% endif %}
                    {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
                   {{ child.label }}

@@ -493,6 +493,17 @@ class EventAdmin(admin.ModelAdmin):
             ro.extend(["owner", "workshop_type"])
         return ro
 
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if request.user.is_superuser:
+            return fieldsets
+        filtered = []
+        for title, opts in fieldsets:
+            fields = tuple(f for f in opts.get("fields", ()) if f != "co_organizers")
+            new_opts = {**opts, "fields": fields}
+            filtered.append((title, new_opts))
+        return tuple(filtered)
+
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         if request.user.is_superuser:

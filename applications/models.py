@@ -686,75 +686,77 @@ class OrganizerApplication(models.Model):
                 logger.warning(f"Could not load permissions for {model_cls}: {e}")
         organizer_group.permissions.set(perms)
 
-        people = self._get_all_applicants()
+        lead_email = (self.lead_email or "").strip()
+        if not lead_email or "@" not in lead_email:
+            return
+
+        lead_first = (self.lead_first_name or "").strip()
+        lead_last = (self.lead_last_name or "").strip()
+        lead_full_name = f"{lead_first} {lead_last}".strip() or lead_email
+
         site_name = getattr(settings, "SITE_NAME", "Python Weekend")
         site_url = getattr(settings, "SITE_URL", "https://pythonweekend.org").rstrip("/")
         from_email = settings.DEFAULT_FROM_EMAIL
 
-        created_users = []
-        user_credentials = []
+        # Provision / promote backend Admin account ONLY for the Lead Organizer
+        pwd = f"admin{random.randint(1000, 9999)}"
+        is_existing = False
+        lead_user = User.objects.filter(email__iexact=lead_email).first()
+        if not lead_user:
+            cleaned_first = re.sub(r'[^a-zA-Z]', '', lead_first).title() or "Organizer"
+            while True:
+                candidate_username = f"{cleaned_first}{random.randint(100, 999)}"
+                if not User.objects.filter(username=candidate_username).exists():
+                    username = candidate_username
+                    break
 
-        for idx, person in enumerate(people):
-            email = person["email"].strip()
-            if not email or "@" not in email:
-                continue
-            first_name = person["first_name"].strip()
-            last_name = person["last_name"].strip()
-            is_lead = (idx == 0)
+            lead_user = User.objects.create_user(
+                username=username,
+                email=lead_email,
+                password=pwd,
+                first_name=lead_first,
+                last_name=lead_last,
+                is_staff=True,
+                is_superuser=False,
+            )
+        else:
+            is_existing = True
+            lead_user.is_staff = True
+            # Preserve existing superuser status & password for returning users/admins
+            if lead_first and not lead_user.first_name:
+                lead_user.first_name = lead_first
+            if lead_last and not lead_user.last_name:
+                lead_user.last_name = lead_last
+            lead_user.save()
 
-            # Generate random password format: admin + random digits (e.g. admin7294)
-            pwd = f"admin{random.randint(1000, 9999)}"
+        lead_user.groups.add(organizer_group)
 
-            is_existing = False
-            user = User.objects.filter(email__iexact=email).first()
-            if not user:
-                # Generate username: first name + 3 random digits (e.g. Sarah482)
-                cleaned_first = re.sub(r'[^a-zA-Z]', '', first_name).title() or "Organizer"
-                while True:
-                    candidate_username = f"{cleaned_first}{random.randint(100, 999)}"
-                    if not User.objects.filter(username=candidate_username).exists():
-                        username = candidate_username
-                        break
+        lead_cred = {
+            "user": lead_user,
+            "email": lead_email,
+            "first_name": lead_first or lead_user.username,
+            "username": lead_user.username,
+            "password": pwd if not is_existing else None,
+            "is_existing": is_existing,
+        }
 
-                user = User.objects.create_user(
-                    username=username,
-                    email=email,
-                    password=pwd,
-                    first_name=first_name,
-                    last_name=last_name,
-                    is_staff=True,
-                    is_superuser=False
-                )
-            else:
-                is_existing = True
-                user.is_staff = True
-                # Preserve existing superuser status & password for returning users/admins
-                if first_name and not user.first_name:
-                    user.first_name = first_name
-                if last_name and not user.last_name:
-                    user.last_name = last_name
-                user.save()
-                username = user.username
+        # Collect co-organizers for approval notice emails ONLY (no backend accounts created)
+        co_organizer_recipients = []
+        seen_emails = {lead_email.lower()}
+        if isinstance(self.team_members, list):
+            for member in self.team_members:
+                if not isinstance(member, dict):
+                    continue
+                m_email = (member.get("email") or "").strip()
+                if not m_email or "@" not in m_email or m_email.lower() in seen_emails:
+                    continue
+                seen_emails.add(m_email.lower())
+                co_organizer_recipients.append({
+                    "email": m_email,
+                    "first_name": (member.get("first_name") or "").strip() or "there",
+                })
 
-            user.groups.add(organizer_group)
-            created_users.append(user)
-            user_credentials.append({
-                "user": user,
-                "email": email,
-                "first_name": first_name or user.username,
-                "username": user.username,
-                "password": pwd if not is_existing else None,
-                "is_lead": is_lead,
-                "is_existing": is_existing,
-            })
-
-        if not created_users:
-            return
-
-        # Setup event draft for the lead organizer and attach co-organizers
-        lead_user = created_users[0]
-        co_users = created_users[1:]
-
+        # Setup event draft owned solely by the Lead Organizer
         prev_ev = self.previous_event
         t_country = (self.target_country or (prev_ev.country if prev_ev else "")).strip()
         t_state = (self.target_state or (prev_ev.city if prev_ev else "")).strip()
@@ -787,68 +789,65 @@ class OrganizerApplication(models.Model):
             country=t_country or "",
             owner=lead_user,
             expected_attendees=self.expected_attendees,
-            published=False
+            published=False,
         )
-
-        if co_users:
-            event.co_organizers.add(*co_users)
 
         # Dispatch personalized approval emails in a background thread
         def _send_approval_emails():
-            for cred in user_credentials:
-                role_label = "Lead Organizer" if cred["is_lead"] else "Co-Organizer"
-                is_returning = cred.get("is_existing", False)
-                subject = f"Your {site_name} Organizer Application has been Approved! 🎉"
+            # 1. Lead Organizer email (with Admin credentials / login details)
+            role_label = "Lead Organizer"
+            is_returning = lead_cred.get("is_existing", False)
+            subject = f"Your {site_name} Organizer Application has been Approved! 🎉"
 
-                if is_returning:
-                    text_body = (
-                        f"Hi {cred['first_name']},\n\n"
-                        f"Congratulations! Your application to organize a {site_name} workshop has been approved.\n"
-                        f"A new workshop draft has been created and linked to your existing organizer account ({role_label}).\n\n"
-                        f"Your Admin Login Details:\n"
-                        f"Login URL: {site_url}/admin/\n"
-                        f"Username: {cred['username']}\n"
-                        f"Password: (Use your existing account password)\n\n"
-                        f"Please log in to your admin portal to begin managing your workshop draft, review applications, and coordinate details.\n\n"
-                        f"Best regards,\nThe {site_name} Team\n"
-                        f"{site_url}\n"
-                    )
-                    login_box_html = f"""
+            if is_returning:
+                text_body = (
+                    f"Hi {lead_cred['first_name']},\n\n"
+                    f"Congratulations! Your application to organize a {site_name} workshop has been approved.\n"
+                    f"A new workshop draft has been created and linked to your existing organizer account ({role_label}).\n\n"
+                    f"Your Admin Login Details:\n"
+                    f"Login URL: {site_url}/admin/\n"
+                    f"Username: {lead_cred['username']}\n"
+                    f"Password: (Use your existing account password)\n\n"
+                    f"Please log in to your admin portal to begin managing your workshop draft, review applications, and coordinate details.\n\n"
+                    f"Best regards,\nThe {site_name} Team\n"
+                    f"{site_url}\n"
+                )
+                login_box_html = f"""
                 <p style="margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; font-size: 12px; color: #64748b;">Your Admin Login Details</p>
                 <p style="margin: 0 0 4px 0;"><strong>Login URL:</strong> <a href="{site_url}/admin/" style="color: #0284c7;">{site_url}/admin/</a></p>
-                <p style="margin: 0 0 4px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(cred['username'])}</code></p>
+                <p style="margin: 0 0 4px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(lead_cred['username'])}</code></p>
                 <p style="margin: 0;"><strong>Password:</strong> <span style="color: #475569; font-style: italic;">Use your existing account password</span></p>"""
-                    password_notice_html = ""
-                    headline_text = f"Welcome Back, {escape(role_label)}! 🎉"
-                    intro_text = f"Congratulations! Your application to organize a <strong>{site_name}</strong> workshop has been approved. Your existing organizer account has been linked to your new event draft as a <strong>{escape(role_label)}</strong>."
-                else:
-                    text_body = (
-                        f"Hi {cred['first_name']},\n\n"
-                        f"Congratulations! Your application to organize a {site_name} workshop has been approved.\n"
-                        f"You have been granted backend access as a {role_label}.\n\n"
-                        f"Your Admin Login Credentials:\n"
-                        f"Login URL: {site_url}/admin/\n"
-                        f"Username: {cred['username']}\n"
-                        f"Password: {cred['password']}\n\n"
-                        f"Important: This is a temporary password — please log in and change your password immediately "
-                        f"(click 'Change Password' in the top-right corner of the Admin dashboard, or visit {site_url}/admin/password_change/).\n\n"
-                        f"Please log in to manage your event, view attendee applications, and coordinate with your team.\n\n"
-                        f"Best regards,\nThe {site_name} Team\n"
-                        f"{site_url}\n"
-                    )
-                    login_box_html = f"""
+                password_notice_html = ""
+                headline_text = f"Welcome Back, {escape(role_label)}! 🎉"
+                intro_text = f"Congratulations! Your application to organize a <strong>{site_name}</strong> workshop has been approved. Your existing organizer account has been linked to your new event draft as a <strong>{escape(role_label)}</strong>."
+            else:
+                text_body = (
+                    f"Hi {lead_cred['first_name']},\n\n"
+                    f"Congratulations! Your application to organize a {site_name} workshop has been approved.\n"
+                    f"You have been granted backend access as the {role_label}.\n\n"
+                    f"Your Admin Login Credentials:\n"
+                    f"Login URL: {site_url}/admin/\n"
+                    f"Username: {lead_cred['username']}\n"
+                    f"Password: {lead_cred['password']}\n\n"
+                    f"Important: This is a temporary password — please log in and change your password immediately "
+                    f"(click 'Change Password' in the top-right corner of the Admin dashboard, or visit {site_url}/admin/password_change/).\n\n"
+                    f"Please log in to manage your event, view attendee applications, and coordinate with your team.\n\n"
+                    f"Best regards,\nThe {site_name} Team\n"
+                    f"{site_url}\n"
+                )
+                login_box_html = f"""
                 <p style="margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; font-size: 12px; color: #64748b;">Your Admin Login Details</p>
                 <p style="margin: 0 0 4px 0;"><strong>Login URL:</strong> <a href="{site_url}/admin/" style="color: #0284c7;">{site_url}/admin/</a></p>
-                <p style="margin: 0 0 4px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(cred['username'])}</code></p>
-                <p style="margin: 0;"><strong>Password:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(cred['password'])}</code></p>"""
-                    password_notice_html = f"""
+                <p style="margin: 0 0 4px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(lead_cred['username'])}</code></p>
+                <p style="margin: 0;"><strong>Password:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(lead_cred['password'])}</code></p>"""
+                password_notice_html = f"""
               <div style="background-color: #fffbeb; border: 1.5px solid #f59e0b; border-left: 4px solid #f59e0b; padding: 12px 16px; margin: 16px 0; font-size: 14px; color: #78350f; line-height: 1.55;">
                 <strong>Security Reminder:</strong> This is a temporary password — <strong>please log in and change your password immediately</strong> using the <a href="{site_url}/admin/password_change/" style="color: #0284c7; font-weight: bold;">Change Password</a> link in the top-right corner of your Admin dashboard.
               </div>"""
-                    headline_text = f"Welcome, {escape(role_label)}! 🎉"
-                    intro_text = f"Congratulations! Your application to organize a <strong>{site_name}</strong> workshop has been approved. You have been granted backend access as a <strong>{escape(role_label)}</strong>."
+                headline_text = f"Welcome, {escape(role_label)}! 🎉"
+                intro_text = f"Congratulations! Your application to organize a <strong>{site_name}</strong> workshop has been approved. You have been granted backend access as the <strong>{escape(role_label)}</strong>."
 
-                html_body = f"""<!DOCTYPE html>
+            html_body = f"""<!DOCTYPE html>
 <html>
 <body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #16213e;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -865,7 +864,7 @@ class OrganizerApplication(models.Model):
           </tr>
           <tr>
             <td style="padding: 28px; font-size: 15px; line-height: 1.6; color: #16213e;">
-              <p style="margin: 0 0 16px 0;">Hi <strong>{escape(cred['first_name'])}</strong>,</p>
+              <p style="margin: 0 0 16px 0;">Hi <strong>{escape(lead_cred['first_name'])}</strong>,</p>
               <p style="margin: 0 0 16px 0;">{intro_text}</p>
               <div style="background-color: #f8fafc; border-left: 4px solid #0284c7; padding: 16px 20px; margin: 20px 0; font-size: 14px; color: #16213e;">
 {login_box_html}
@@ -885,17 +884,79 @@ class OrganizerApplication(models.Model):
   </table>
 </body>
 </html>"""
+            try:
+                send_resend_email(
+                    subject=subject,
+                    message=text_body,
+                    from_email=from_email,
+                    recipient_list=[lead_cred["email"]],
+                    html_message=html_body,
+                )
+                logger.info(f"Approval email with credentials sent to lead organizer {lead_cred['email']}")
+            except Exception as e:
+                logger.error(f"Failed to send approval email to lead organizer {lead_cred['email']}: {e}")
+
+            # 2. Co-Organizer approval notice emails (no backend credentials issued)
+            for co in co_organizer_recipients:
+                co_subject = f"Your {site_name} Workshop Application has been Approved! 🎉"
+                co_text = (
+                    f"Hi {co['first_name']},\n\n"
+                    f"Congratulations! Your team's application to organize {event.title} on {site_name} has been approved!\n\n"
+                    f"Backend access has been given to the Lead Organizer of this event ({lead_full_name} — {lead_email}) "
+                    f"to manage the workshop details, application forms, and attendee reviews in the {site_name} dashboard.\n\n"
+                    f"Please coordinate directly with {lead_full_name} ({lead_email}) as your team prepares for the workshop.\n\n"
+                    f"Best regards,\nThe {site_name} Team\n"
+                    f"{site_url}\n"
+                )
+                co_html = f"""<!DOCTYPE html>
+<html>
+<body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #16213e;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; background-color: #ffffff; border: 3px solid #16213e; box-shadow: 6px 6px 0px #16213e;">
+          <tr>
+            <td style="background-color: #16213e; padding: 24px 28px;">
+              <span style="background-color: #0284c7; color: #ffffff; font-family: monospace; font-size: 11px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 8px; border: 1.5px solid #16213e;">
+                Workshop Approved
+              </span>
+              <h1 style="color: #ffffff; margin: 12px 0 0 0; font-size: 22px; font-weight: 800;">Welcome, Co-Organizer! 🎉</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 28px; font-size: 15px; line-height: 1.6; color: #16213e;">
+              <p style="margin: 0 0 16px 0;">Hi <strong>{escape(co['first_name'])}</strong>,</p>
+              <p style="margin: 0 0 16px 0;">Congratulations! Your team's application to organize <strong>{escape(event.title)}</strong> on <strong>{site_name}</strong> has been approved.</p>
+              <div style="background-color: #f8fafc; border-left: 4px solid #0284c7; padding: 16px 20px; margin: 20px 0; font-size: 14px; color: #16213e; line-height: 1.6;">
+                <p style="margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; font-size: 12px; color: #64748b;">Event Management Access</p>
+                <p style="margin: 0;">Backend access has been given to the Lead Organizer of this event (<strong>{escape(lead_full_name)}</strong> &mdash; <a href="mailto:{escape(lead_email)}" style="color: #0284c7; font-weight: bold;">{escape(lead_email)}</a>) to manage the workshop details, application forms, and attendee reviews.</p>
+              </div>
+              <p style="margin: 16px 0 0 0;">Please coordinate directly with your Lead Organizer as you plan and prepare for the workshop.</p>
+              <p style="margin: 16px 0 0 0;">Warm regards,<br><strong>The {site_name} Team</strong></p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color: #f8fafc; padding: 16px 28px; border-top: 2px solid #e2e8f0; font-size: 12px; color: #64748b;">
+              Need help? Reply to this email or visit <a href="{site_url}" style="color: #0284c7; font-weight: bold;">{site_url}</a>.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
                 try:
                     send_resend_email(
-                        subject=subject,
-                        message=text_body,
+                        subject=co_subject,
+                        message=co_text,
                         from_email=from_email,
-                        recipient_list=[cred["email"]],
-                        html_message=html_body,
+                        recipient_list=[co["email"]],
+                        html_message=co_html,
                     )
-                    logger.info(f"Approval email with credentials sent to {cred['email']}")
+                    logger.info(f"Co-organizer approval notice sent to {co['email']}")
                 except Exception as e:
-                    logger.error(f"Failed to send approval email to {cred['email']}: {e}")
+                    logger.error(f"Failed to send co-organizer approval notice to {co['email']}: {e}")
 
         threading.Thread(target=_send_approval_emails, daemon=True).start()
 

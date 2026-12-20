@@ -914,3 +914,91 @@ class ParticipantPortalTests(TestCase):
         self.assertFalse(Question.objects.filter(pk=custom_q1.pk).exists())
         custom_q2.refresh_from_db()
         self.assertEqual(custom_q2.order, 3)
+
+
+class LeadOrganizerOnlyApprovalTests(TestCase):
+    """Approving an OrganizerApplication grants backend credentials ONLY to the Lead Organizer."""
+
+    def test_approval_provisions_only_lead_and_notifies_co_organizers_without_credentials(self):
+        from unittest.mock import patch
+        from django.contrib.admin.sites import AdminSite
+        from django.test import RequestFactory
+        from content.admin import EventAdmin
+        from .models import OrganizerApplication
+
+        class SyncThread:
+            def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+                self._target = target
+                self._args = args
+                self._kwargs = kwargs or {}
+
+            def start(self):
+                if self._target:
+                    self._target(*self._args, **self._kwargs)
+
+        sent = []
+
+        def fake_send(subject, message, from_email, recipient_list, html_message=None, **kwargs):
+            sent.append({
+                "subject": subject,
+                "message": message,
+                "recipients": list(recipient_list),
+                "html": html_message or "",
+            })
+
+        app = OrganizerApplication.objects.create(
+            lead_first_name="Chidi",
+            lead_last_name="Okonkwo",
+            lead_email="chidi.lead@example.com",
+            team_members=[
+                {"first_name": "Amina", "last_name": "Bello", "email": "amina.co@example.com"},
+            ],
+            prerequisites_confirmed=True,
+            workshop_type="in_person",
+            expected_attendees=50,
+            commitment_signed=True,
+            has_organized_before=False,
+            target_country="Nigeria",
+            target_state="Lagos",
+        )
+
+        with patch("threading.Thread", SyncThread), patch("core.utils.send_resend_email", side_effect=fake_send):
+            app.status = "approved"
+            app.save()
+
+        lead_user = User.objects.get(email="chidi.lead@example.com")
+        self.assertTrue(lead_user.is_staff)
+        self.assertFalse(lead_user.is_superuser)
+        self.assertTrue(lead_user.groups.filter(name="Organizers").exists())
+        self.assertFalse(User.objects.filter(email="amina.co@example.com").exists())
+
+        event = Event.objects.get(owner=lead_user)
+        self.assertEqual(event.co_organizers.count(), 0)
+
+        self.assertEqual(len(sent), 2)
+        lead_mail = [m for m in sent if m["recipients"] == ["chidi.lead@example.com"]][0]
+        self.assertIn("/admin/", lead_mail["message"])
+        self.assertIn(f"Username: {lead_user.username}", lead_mail["message"])
+        self.assertIn("Password: admin", lead_mail["message"])
+
+        co_mail = [m for m in sent if m["recipients"] == ["amina.co@example.com"]][0]
+        self.assertIn("Backend access has been given to the Lead Organizer of this event", co_mail["message"])
+        self.assertIn("Chidi Okonkwo", co_mail["message"])
+        self.assertIn("chidi.lead@example.com", co_mail["message"])
+        self.assertNotIn("/admin/", co_mail["message"])
+        self.assertNotIn("Password:", co_mail["message"])
+
+        # EventAdmin hides co_organizers from regular Organizers, keeps it for Superadmins
+        rf = RequestFactory()
+        ev_admin = EventAdmin(Event, AdminSite())
+
+        org_req = rf.get("/admin/content/event/")
+        org_req.user = lead_user
+        org_fields = [f for _, opts in ev_admin.get_fieldsets(org_req, event) for f in opts["fields"]]
+        self.assertNotIn("co_organizers", org_fields)
+
+        superuser = User.objects.create_superuser("super_check", "super@example.com", "pw123456")
+        super_req = rf.get("/admin/content/event/")
+        super_req.user = superuser
+        super_fields = [f for _, opts in ev_admin.get_fieldsets(super_req, event) for f in opts["fields"]]
+        self.assertIn("co_organizers", super_fields)

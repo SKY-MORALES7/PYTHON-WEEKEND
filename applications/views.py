@@ -649,8 +649,9 @@ class OrganizeWizardView(View):
                                 f"Workshop Type: {application.get_workshop_type_display()}\n"
                                 f"{location_text}"
                                 f"Lead Organizer: {organizer_name} ({organizer_email})\n\n"
-                                f"Our team is currently reviewing the proposal. Once the event is approved by admin, you will receive "
-                                f"your backend login credentials to help manage and organize the event.\n\n"
+                                f"Our team is currently reviewing the proposal. Once the workshop is approved, backend access will be granted "
+                                f"to the Lead Organizer ({organizer_name}) to manage the event, and you will receive an approval update "
+                                f"so your team can begin coordinating.\n\n"
                                 f"Best regards,\nThe {site_name} Team\n"
                                 f"{getattr(settings, 'SITE_URL', 'https://pythonweekend.org')}\n"
                             )
@@ -677,7 +678,7 @@ class OrganizeWizardView(View):
                 <strong>Workshop Type:</strong> {escape(application.get_workshop_type_display())}<br>
                 {location_html}<strong>Lead Organizer:</strong> {escape(organizer_name)} ({escape(organizer_email)})
               </div>
-              <p style="margin: 0 0 16px 0;">Our team is reviewing the workshop application. Once approved, you will receive an email with your backend login credentials to help manage the workshop.</p>
+              <p style="margin: 0 0 16px 0;">Our team is reviewing the workshop application. Once approved, backend access will be granted to the Lead Organizer (<strong>{escape(organizer_name)}</strong>) to manage the workshop, and you will receive an approval update so your team can coordinate.</p>
               <p style="margin: 0;">Warm regards,<br><strong>The {site_name} Team</strong></p>
             </td>
           </tr>
