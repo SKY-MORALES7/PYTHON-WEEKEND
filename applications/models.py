@@ -573,6 +573,30 @@ class OrganizerApplication(models.Model):
     target_country = models.CharField(max_length=200, blank=True, help_text="Target country for new organizers")
     target_state = models.CharField(max_length=200, blank=True, help_text="Target state/region for new organizers")
 
+    proposed_date = models.DateField(null=True, blank=True, help_text="Proposed date for the workshop.")
+    proposed_venue = models.CharField(
+        max_length=300,
+        blank=True,
+        default="",
+        help_text="Proposed physical venue or online platform for the workshop.",
+    )
+    proposed_partners = models.TextField(
+        blank=True,
+        default="",
+        help_text="Proposed community or institutional partners.",
+    )
+    proposed_sponsors = models.TextField(
+        blank=True,
+        default="",
+        help_text="Proposed local or corporate sponsors.",
+    )
+    proposed_coaches_volunteers = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="Proposed coaches / volunteers",
+        help_text="Proposed coaches, mentors, or volunteers.",
+    )
+
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
     submitted_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

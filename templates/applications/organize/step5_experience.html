@@ -169,6 +169,66 @@
     </div>
   </div>
 
+  <!-- Proposed Workshop Plan -->
+  <div class="bg-white border-2 border-shield-navy p-6 sm:p-8 shadow-brutal-sm mb-10">
+    <h3 class="font-display font-bold text-2xl text-shield-navy uppercase tracking-tight mb-1">
+      Proposed Workshop Details
+    </h3>
+    <p class="font-body text-shield-navy text-sm font-medium mb-6" style="opacity: 0.85;">
+      Share your tentative workshop plans below. You can leave any field blank if you are still finalizing details.
+    </p>
+
+    <div class="space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div>
+          <label for="proposed-date" class="block font-mono text-xs font-bold text-shield-navy uppercase tracking-wider mb-2">
+            Proposed Date
+          </label>
+          <input type="date" name="proposed_date" id="proposed-date"
+                 value="{{ wizard_data.proposed_date|default:'' }}"
+                 class="w-full bg-white border-2 border-shield-navy px-3 py-2.5 text-sm font-mono text-shield-navy font-bold focus:ring-2 focus:ring-shield-blue focus:outline-none shadow-brutal-sm" />
+        </div>
+
+        <div>
+          <label for="proposed-venue" class="block font-mono text-xs font-bold text-shield-navy uppercase tracking-wider mb-2">
+            Proposed Venue
+          </label>
+          <input type="text" name="proposed_venue" id="proposed-venue"
+                 value="{{ wizard_data.proposed_venue|default:'' }}"
+                 placeholder="e.g. Tech Hub, University Hall, or Zoom / Google Meet"
+                 class="w-full bg-white border-2 border-shield-navy px-3 py-2.5 text-sm font-mono text-shield-navy font-bold focus:ring-2 focus:ring-shield-blue focus:outline-none shadow-brutal-sm" />
+        </div>
+      </div>
+
+      <div>
+        <label for="proposed-partners" class="block font-mono text-xs font-bold text-shield-navy uppercase tracking-wider mb-2">
+          Proposed Partners
+        </label>
+        <textarea name="proposed_partners" id="proposed-partners" rows="2"
+                  placeholder="List any communities, universities, or organizations you plan to partner with..."
+                  class="w-full bg-white border-2 border-shield-navy px-3 py-2.5 text-sm font-body text-shield-navy font-medium focus:ring-2 focus:ring-shield-blue focus:outline-none shadow-brutal-sm">{{ wizard_data.proposed_partners|default:'' }}</textarea>
+      </div>
+
+      <div>
+        <label for="proposed-sponsors" class="block font-mono text-xs font-bold text-shield-navy uppercase tracking-wider mb-2">
+          Proposed Sponsors
+        </label>
+        <textarea name="proposed_sponsors" id="proposed-sponsors" rows="2"
+                  placeholder="List any companies or local sponsors you plan to approach..."
+                  class="w-full bg-white border-2 border-shield-navy px-3 py-2.5 text-sm font-body text-shield-navy font-medium focus:ring-2 focus:ring-shield-blue focus:outline-none shadow-brutal-sm">{{ wizard_data.proposed_sponsors|default:'' }}</textarea>
+      </div>
+
+      <div>
+        <label for="proposed-coaches-volunteers" class="block font-mono text-xs font-bold text-shield-navy uppercase tracking-wider mb-2">
+          Proposed Coaches / Volunteers
+        </label>
+        <textarea name="proposed_coaches_volunteers" id="proposed-coaches-volunteers" rows="2"
+                  placeholder="List proposed coaches, mentors, or volunteers you plan to involve..."
+                  class="w-full bg-white border-2 border-shield-navy px-3 py-2.5 text-sm font-body text-shield-navy font-medium focus:ring-2 focus:ring-shield-blue focus:outline-none shadow-brutal-sm">{{ wizard_data.proposed_coaches_volunteers|default:'' }}</textarea>
+      </div>
+    </div>
+  </div>
+
   <!-- Submit Button -->
   <div class="flex justify-end mt-10">
     <button type="submit" id="submit-btn" class="btn-brutal-hero group w-full sm:w-auto">

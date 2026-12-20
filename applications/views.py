@@ -322,6 +322,8 @@ class OrganizeWizardView(View):
             wizard_data["commitment_signed"] = True
 
         elif step == 5:
+            from datetime import date as dt_date
+
             experience = request.POST.get("experience", "")
             previous_event_id = request.POST.get("previous_event", "")
             target_country = request.POST.get("target_country", "").strip()
@@ -329,7 +331,29 @@ class OrganizeWizardView(View):
             target_country_custom = request.POST.get("target_country_custom", "").strip()
             target_state_custom = request.POST.get("target_state_custom", "").strip()
 
+            proposed_date_raw = request.POST.get("proposed_date", "").strip()
+            proposed_venue = request.POST.get("proposed_venue", "").strip()
+            proposed_partners = request.POST.get("proposed_partners", "").strip()
+            proposed_sponsors = request.POST.get("proposed_sponsors", "").strip()
+            proposed_coaches_volunteers = request.POST.get("proposed_coaches_volunteers", "").strip()
+
+            wizard_data["proposed_date"] = proposed_date_raw
+            wizard_data["proposed_venue"] = proposed_venue
+            wizard_data["proposed_partners"] = proposed_partners
+            wizard_data["proposed_sponsors"] = proposed_sponsors
+            wizard_data["proposed_coaches_volunteers"] = proposed_coaches_volunteers
+
+            if proposed_date_raw:
+                try:
+                    dt_date.fromisoformat(proposed_date_raw)
+                except ValueError:
+                    request.session["organize_wizard"] = wizard_data
+                    context = self._build_context(request, step)
+                    context["error"] = "Please enter a valid proposed date (YYYY-MM-DD)."
+                    return render(request, WIZARD_TEMPLATES[step], context)
+
             if not experience:
+                request.session["organize_wizard"] = wizard_data
                 context = self._build_context(request, step)
                 context["error"] = "Please select an option indicating whether you have organized Python Weekend before."
                 return render(request, WIZARD_TEMPLATES[step], context)
@@ -419,6 +443,16 @@ class OrganizeWizardView(View):
                 except (Event.DoesNotExist, ValueError):
                     pass
 
+            from datetime import date as dt_date
+
+            proposed_date_val = None
+            raw_proposed_date = (data.get("proposed_date") or "").strip()
+            if raw_proposed_date:
+                try:
+                    proposed_date_val = dt_date.fromisoformat(raw_proposed_date)
+                except ValueError:
+                    proposed_date_val = None
+
             application = OrganizerApplication.objects.create(
                 lead_first_name=data.get("lead_first_name", ""),
                 lead_last_name=data.get("lead_last_name", ""),
@@ -432,6 +466,11 @@ class OrganizeWizardView(View):
                 previous_event=previous_event,
                 target_country=data.get("target_country", ""),
                 target_state=data.get("target_state", ""),
+                proposed_date=proposed_date_val,
+                proposed_venue=data.get("proposed_venue", ""),
+                proposed_partners=data.get("proposed_partners", ""),
+                proposed_sponsors=data.get("proposed_sponsors", ""),
+                proposed_coaches_volunteers=data.get("proposed_coaches_volunteers", ""),
             )
 
             # Send email notifications safely via background thread using Resend HTTPS API / SMTP fallback
@@ -543,6 +582,19 @@ class OrganizeWizardView(View):
 </body>
 </html>"""
 
+                    proposed_lines = []
+                    if application.proposed_date:
+                        proposed_lines.append(f"Proposed Date: {application.proposed_date.strftime('%B %d, %Y')}")
+                    if application.proposed_venue:
+                        proposed_lines.append(f"Proposed Venue: {application.proposed_venue}")
+                    if application.proposed_partners:
+                        proposed_lines.append(f"Proposed Partners: {application.proposed_partners}")
+                    if application.proposed_sponsors:
+                        proposed_lines.append(f"Proposed Sponsors: {application.proposed_sponsors}")
+                    if application.proposed_coaches_volunteers:
+                        proposed_lines.append(f"Proposed Coaches / Volunteers: {application.proposed_coaches_volunteers}")
+                    proposed_block = ("\n".join(proposed_lines) + "\n") if proposed_lines else ""
+
                     admin_subject = f"New Organizer Application: {organizer_name} ({application.target_country or 'Global'})" if not (application.has_organized_before and application.previous_event) else f"Returning Organizer Application: {organizer_name} ({application.previous_event.title})"
                     admin_body = (
                         f"A new organizer application has been submitted on {site_name}.\n\n"
@@ -551,7 +603,8 @@ class OrganizeWizardView(View):
                         f"Workshop Type: {application.get_workshop_type_display()}\n"
                         f"Expected Attendees: {application.expected_attendees}\n"
                         f"{admin_location_line}"
-                        f"Organized Before: {exp_summary}\n\n"
+                        f"Organized Before: {exp_summary}\n"
+                        f"{proposed_block}\n"
                         f"Please log in to the admin panel to review and approve/reject the application."
                     )
 

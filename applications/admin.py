@@ -818,6 +818,7 @@ class OrganizerApplicationAdmin(admin.ModelAdmin):
         "lead_email",
         "workshop_type",
         "expected_attendees",
+        "proposed_date",
         "has_organized_before",
         "previous_event",
         "target_country",
@@ -827,7 +828,17 @@ class OrganizerApplicationAdmin(admin.ModelAdmin):
     )
     list_filter = ("status", "workshop_type", "has_organized_before", "target_country")
     list_editable = ("status",)
-    search_fields = ("lead_first_name", "lead_last_name", "lead_email", "target_country", "target_state")
+    search_fields = (
+        "lead_first_name",
+        "lead_last_name",
+        "lead_email",
+        "target_country",
+        "target_state",
+        "proposed_venue",
+        "proposed_partners",
+        "proposed_sponsors",
+        "proposed_coaches_volunteers",
+    )
     readonly_fields = ("team_members_display", "submitted_at", "updated_at")
     actions = ["approve_organizer_applications", "reject_organizer_applications"]
 
@@ -843,6 +854,15 @@ class OrganizerApplicationAdmin(admin.ModelAdmin):
         }),
         ("Experience & Target Location", {
             "fields": ("has_organized_before", "previous_event", "target_country", "target_state")
+        }),
+        ("Proposed Workshop Plan", {
+            "fields": (
+                "proposed_date",
+                "proposed_venue",
+                "proposed_partners",
+                "proposed_sponsors",
+                "proposed_coaches_volunteers",
+            )
         }),
         ("Status", {
             "fields": ("status", "submitted_at", "updated_at")
