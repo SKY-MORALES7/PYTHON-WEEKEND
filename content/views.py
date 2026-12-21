@@ -183,3 +183,98 @@ class EventICALView(View):
             .replace(",", "\\,")
             .replace("\n", "\\n")
         )
+
+
+class EventShortUrlRedirectView(View):
+    """Resolve short root-level URLs like /abuja/ or /python-weekend-abuja/ to /content/events/<slug>/."""
+
+    @staticmethod
+    def _pick_best_event(events, now):
+        from datetime import datetime, timezone as dt_timezone
+
+        upcoming = sorted(
+            (e for e in events if e.start_date and e.start_date >= now),
+            key=lambda e: e.start_date,
+        )
+        if upcoming:
+            return upcoming[0]
+        past = sorted(
+            events,
+            key=lambda e: e.start_date or datetime.min.replace(tzinfo=dt_timezone.utc),
+            reverse=True,
+        )
+        return past[0] if past else None
+
+    @staticmethod
+    def _token_match(text, key):
+        """Return True if slugified `key` equals or appears as a whole hyphen-delimited segment."""
+        from django.utils.text import slugify
+
+        slug_val = slugify(text or "")
+        if not slug_val:
+            return False
+        if slug_val == key:
+            return True
+        return f"-{key}-" in f"-{slug_val}-"
+
+    def get(self, request, event_key):
+        from django.contrib.flatpages.models import FlatPage
+        from django.contrib.sites.shortcuts import get_current_site
+        from django.http import Http404
+        from django.shortcuts import redirect
+        from django.utils.text import slugify
+
+        normalized = slugify(event_key or "")
+        if not normalized:
+            raise Http404("Event not found.")
+
+        # Never shadow an existing FlatPage at /<event_key>/
+        try:
+            site = get_current_site(request)
+            if FlatPage.objects.filter(sites=site, url=f"/{event_key}/").exists():
+                raise Http404("Deferred to FlatPage.")
+        except Http404:
+            raise
+        except Exception:
+            pass
+
+        published = list(Event.objects.filter(published=True))
+        if not published:
+            raise Http404("Event not found.")
+
+        now = timezone.now()
+
+        # 1. Exact slug match (e.g. /python-weekend-abuja/)
+        exact_slug = [e for e in published if (e.slug or "").lower() == normalized]
+        if exact_slug:
+            return redirect("content:event_detail", slug=self._pick_best_event(exact_slug, now).slug)
+
+        # 2. Prefixed slug match (e.g. /abuja/ -> python-weekend-abuja or python-weekend-abuja-2)
+        prefixed_key = f"python-weekend-{normalized}"
+        prefixed_exact = [e for e in published if (e.slug or "").lower() == prefixed_key]
+        if prefixed_exact:
+            return redirect("content:event_detail", slug=self._pick_best_event(prefixed_exact, now).slug)
+
+        prefixed_edition = [
+            e for e in published
+            if (e.slug or "").lower().startswith(f"{prefixed_key}-")
+        ]
+        if prefixed_edition:
+            return redirect("content:event_detail", slug=self._pick_best_event(prefixed_edition, now).slug)
+
+        # 3. Exact slugified city match (e.g. city="Abuja")
+        city_exact = [e for e in published if slugify(e.city or "") == normalized]
+        if city_exact:
+            return redirect("content:event_detail", slug=self._pick_best_event(city_exact, now).slug)
+
+        # 4. Whole-segment match on city, slug, or title (e.g. city="FCT - Abuja")
+        segment_matches = [
+            e for e in published
+            if self._token_match(e.city, normalized)
+            or self._token_match(e.slug, normalized)
+            or self._token_match(e.title, normalized)
+        ]
+        if segment_matches:
+            return redirect("content:event_detail", slug=self._pick_best_event(segment_matches, now).slug)
+
+        raise Http404("Event not found.")

@@ -5,6 +5,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.views.generic import RedirectView
 from applications import portal_views
+from content.views import EventShortUrlRedirectView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -65,6 +66,9 @@ urlpatterns += [
     re_path(r'^media/(?P<path>.*)$', serve, {
         'document_root': settings.MEDIA_ROOT,
     }),
+    # Short root-level event shortcuts (e.g. /abuja/ -> /content/events/<slug>/)
+    # Must remain last so all built-in routes always take priority.
+    path("<slug:event_key>/", EventShortUrlRedirectView.as_view(), name="event_short_redirect"),
 ]
 
 # Custom error handlers
