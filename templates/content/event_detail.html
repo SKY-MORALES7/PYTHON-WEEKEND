@@ -32,6 +32,8 @@
     {% endif %}
     <div class="flex flex-wrap gap-3 font-mono text-xs font-bold uppercase tracking-wider text-white">
       <span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Date: {{ event.start_date|date:"l, F j, Y" }}{% if event.end_date %} — {{ event.end_date|date:"F j, Y" }}{% endif %}</span>
+      {% comment %}
+      Temporarily hidden — uncomment to restore Time / Format / Venue / Location pills in hero
       {% if event.start_date %}<span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}</span>{% endif %}
       {% if event.is_online %}
       <span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Format: Online Workshop</span>
@@ -39,6 +41,7 @@
       {% if event.venue_name %}<span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Venue: {{ event.venue_name }}</span>{% endif %}
       {% if event.location %}<span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Location: {{ event.location }}</span>{% endif %}
       {% endif %}
+      {% endcomment %}
     </div>
   </div>
 </section>
