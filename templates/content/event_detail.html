@@ -5,6 +5,73 @@
 
 {% block content %}
 
+{% if preview_mode %}
+<!-- ── ORGANIZER PREVIEW BANNER ── -->
+<div id="event-preview-banner"
+     role="region"
+     aria-label="Event preview mode"
+     style="position:sticky;top:70px;z-index:50;background:#16213E;color:#ffffff;border-bottom:3px solid #FFB800;box-shadow:0 4px 12px rgba(0,0,0,0.25);">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.65rem;">
+        {% if event.published %}
+        <span style="display:inline-block;padding:0.2rem 0.6rem;background:#16a34a;color:#ffffff;font-family:'Martian Mono',monospace;font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;border:1.5px solid #ffffff;">
+          PREVIEW &mdash; Already live
+        </span>
+        <span style="font-size:0.82rem;color:#e2e8f0;font-weight:600;">
+          This event is published and visible to the public.
+        </span>
+        {% else %}
+        <span style="display:inline-block;padding:0.2rem 0.6rem;background:#FFB800;color:#16213E;font-family:'Martian Mono',monospace;font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;border:1.5px solid #16213E;">
+          PREVIEW &mdash; Draft, not visible to the public
+        </span>
+        <span style="font-size:0.82rem;color:#cbd5e1;font-weight:500;">
+          Showing saved changes only.
+        </span>
+        {% endif %}
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;">
+        <a href="{{ admin_change_url }}"
+           style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.4rem 0.85rem;background:#ffffff;color:#16213E;border:2px solid #FFB800;font-family:'Martian Mono',monospace;font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;text-decoration:none;">
+          &larr; Back to editing
+        </a>
+        {% if event.published %}
+        <a href="{% url 'content:event_detail' slug=event.slug %}"
+           style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.4rem 0.85rem;background:#306998;color:#ffffff;border:2px solid #ffffff;font-family:'Martian Mono',monospace;font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;text-decoration:none;">
+          Open public page &#8599;
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if readiness_checks %}
+    <details id="preview-readiness-checklist" style="margin-top:0.65rem;border-top:1px solid rgba(255,255,255,0.2);padding-top:0.55rem;">
+      <summary style="cursor:pointer;font-family:'Martian Mono',monospace;font-size:0.75rem;font-weight:700;color:#FFD43B;letter-spacing:0.04em;text-transform:uppercase;user-select:none;">
+        Publish checklist ({{ readiness_passed }}/{{ readiness_total }} ready)
+      </summary>
+      <ul style="list-style:none;margin:0.65rem 0 0.25rem 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.45rem 1rem;">
+        {% for label, ok, hint in readiness_checks %}
+        <li style="display:flex;align-items:flex-start;gap:0.5rem;font-size:0.82rem;line-height:1.4;background:rgba(255,255,255,0.06);padding:0.45rem 0.65rem;border-left:3px solid {% if ok %}#4ade80{% else %}#fbbf24{% endif %};">
+          <span aria-hidden="true" style="font-weight:800;color:{% if ok %}#4ade80{% else %}#fbbf24{% endif %};flex-shrink:0;">{% if ok %}&#10003;{% else %}&#9888;{% endif %}</span>
+          <span>
+            <strong style="color:#ffffff;">{{ label }}</strong>
+            {% if not ok and hint %}
+            <span style="display:block;color:#cbd5e1;font-size:0.76rem;margin-top:0.15rem;">{{ hint }}</span>
+            {% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      <p style="margin:0.4rem 0 0 0;font-size:0.72rem;color:#94a3b8;">
+        Advisory checklist only &mdash; warnings do not block publishing.
+      </p>
+    </details>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 <!-- ── HERO ── -->
 <section class="relative min-h-[45vh] md:min-h-[50vh] flex items-end overflow-hidden border-b-2.5 border-shield-navy bg-shield-navy" style="background-color: #16213E;">
   {% if event.image %}
@@ -47,7 +114,7 @@
 </section>
 
 <!-- ── STICKY SECTION NAV ── -->
-<nav class="bg-white border-b-2.5 border-shield-navy sticky top-[70px] z-40 hidden sm:block">
+<nav class="bg-white border-b-2.5 border-shield-navy {% if preview_mode %}relative{% else %}sticky top-[70px]{% endif %} z-40 hidden sm:block">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-6 text-xs font-mono font-bold uppercase tracking-wider overflow-x-auto py-3">
     {% if event.is_online %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Online Access</a>{% elif event.venue_name or event.location or event.city or event.latitude %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Venue</a>{% endif %}
     {% if event.description %}<a href="#about" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">About</a>{% endif %}
@@ -316,7 +383,27 @@
         </p>
         {% endif %}
 
-        {% if application_form %}
+        {% if preview_mode %}
+          {# ── Preview mode: show inert Apply button so drafts cannot collect applications ── #}
+          <div role="button"
+               aria-disabled="true"
+               style="cursor:not-allowed;opacity:0.85;"
+               class="flex items-center justify-between gap-6 bg-[#FFB800] border-2.5 border-shield-navy px-8 py-4 shadow-brutal max-w-md mx-auto mt-4">
+            <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider">
+              {% if application_form %}Register Interest{% else %}Contact Organizers{% endif %}
+            </span>
+            <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0">
+              <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
+              <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#ffffff" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <p class="font-mono text-xs font-bold uppercase tracking-wider text-shield-navy/80 mt-3 max-w-md mx-auto">
+            {% if event.published %}Preview mode &mdash; Apply button is disabled here{% else %}Applications open once published{% endif %}
+          </p>
+          {% if application_form and application_form.text_description %}
+          <p class="font-mono text-xs text-shield-navy/80 mt-2 max-w-md mx-auto font-medium">{{ application_form.text_description|truncatewords:20 }}</p>
+          {% endif %}
+        {% elif application_form %}
           {# ── An application form has been created in admin for this event ── #}
           <a href="{% url 'applications:apply' form_id=application_form.pk %}"
              class="group flex items-center justify-between gap-6 bg-[#FFB800] border-2.5 border-shield-navy px-8 py-4 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all max-w-md mx-auto mt-4">

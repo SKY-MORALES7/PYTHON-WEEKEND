@@ -487,22 +487,79 @@ class EventAdmin(admin.ModelAdmin):
             return False
         return super().has_add_permission(request)
 
+    @admin.display(description="Event page preview")
+    def preview_link(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener" '
+            'style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;'
+            'background:#16213E;color:#FFD43B;border:2px solid #16213E;border-radius:6px;'
+            'font-weight:700;font-size:13px;text-decoration:none;">'
+            '&#128065; Preview event page &#8599;</a>'
+            '<span style="margin-left:10px;color:#64748b;font-size:12px;">'
+            'Opens in a new tab (shows saved changes only).</span>',
+            obj.get_preview_url(),
+        )
+
+    def get_list_display(self, request):
+        base = list(super().get_list_display(request))
+
+        def preview_column(obj):
+            if obj and obj.pk and obj.can_preview(request.user):
+                return format_html(
+                    '<a href="{}" target="_blank" rel="noopener" '
+                    'style="display:inline-block;padding:3px 9px;background:#16213E;color:#FFD43B;'
+                    'border-radius:4px;font-weight:700;font-size:11px;text-decoration:none;white-space:nowrap;">'
+                    'Preview &#8599;</a>',
+                    obj.get_preview_url(),
+                )
+            return "—"
+
+        preview_column.short_description = "Preview"
+        return base + [preview_column]
+
     def get_readonly_fields(self, request, obj=None):
         ro = list(super().get_readonly_fields(request, obj))
+        if obj and obj.pk and obj.can_preview(request.user):
+            ro.append("preview_link")
         if not request.user.is_superuser:
             ro.extend(["owner", "workshop_type"])
         return ro
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
-        if request.user.is_superuser:
-            return fieldsets
+        show_preview = bool(obj and obj.pk and obj.can_preview(request.user))
         filtered = []
         for title, opts in fieldsets:
-            fields = tuple(f for f in opts.get("fields", ()) if f != "co_organizers")
+            fields = tuple(opts.get("fields", ()))
+            if not request.user.is_superuser:
+                fields = tuple(f for f in fields if f != "co_organizers")
+            if title == "Core" and show_preview:
+                fields = ("preview_link",) + fields
             new_opts = {**opts, "fields": fields}
             filtered.append((title, new_opts))
         return tuple(filtered)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        extra_context = extra_context or {}
+        obj = self.get_object(request, object_id)
+        if obj and obj.can_preview(request.user):
+            extra_context["can_preview_event"] = True
+            extra_context["preview_url"] = obj.get_preview_url()
+        else:
+            extra_context["can_preview_event"] = False
+        return super().change_view(request, object_id, form_url=form_url, extra_context=extra_context)
+
+    def response_change(self, request, obj):
+        if "_save_and_preview" in request.POST and obj.can_preview(request.user):
+            self.message_user(
+                request,
+                f"Saved '{obj.title}'. Opening event preview.",
+                level=messages.SUCCESS,
+            )
+            return HttpResponseRedirect(obj.get_preview_url())
+        return super().response_change(request, obj)
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)

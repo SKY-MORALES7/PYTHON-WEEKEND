@@ -418,6 +418,79 @@ class Event(models.Model):
     def __str__(self):
         return self.title
 
+    def get_preview_url(self):
+        from django.urls import reverse
+        return reverse("content:event_preview", args=[self.pk])
+
+    def can_preview(self, user):
+        """Only superadmins and the event owner (lead organizer) can preview drafts."""
+        if not user or not getattr(user, "is_authenticated", False):
+            return False
+        return bool(user.is_superuser or (self.owner_id is not None and user.pk == self.owner_id))
+
+    def readiness_checks(self):
+        """
+        Return a non-blocking publish-readiness checklist as a list of
+        (label, ok, hint) tuples.
+        """
+        now = timezone.now()
+        dates_ok = bool(
+            self.start_date
+            and self.end_date
+            and self.start_date > now
+            and self.end_date >= self.start_date
+        )
+
+        if self.is_online:
+            venue_check = (
+                "Online meeting URL filled",
+                bool((self.meeting_url or "").strip()),
+                "Add the Zoom, Google Meet, or Teams link in Dates & Location (kept private from public visitors).",
+            )
+        else:
+            venue_check = (
+                "Venue name and address filled",
+                bool((self.venue_name or "").strip() and (self.location or "").strip()),
+                "Fill in both Venue name and Location in Dates & Location.",
+            )
+
+        has_coach = bool(self.pk and self.event_coaches.exists())
+        has_open_form = bool(self.pk and self.application_forms.filter(is_open=True).exists())
+
+        return [
+            (
+                "Banner image uploaded",
+                bool(self.image),
+                "Upload a banner image in Core → Image.",
+            ),
+            (
+                "Tagline and About filled in",
+                bool((self.tagline or "").strip() and (self.description or "").strip()),
+                "Add a short Tagline in Core and an event Description in About.",
+            ),
+            (
+                "Start & end dates set in the future",
+                dates_ok,
+                "Set upcoming Start date and End date in Dates & Location.",
+            ),
+            venue_check,
+            (
+                "Schedule Day 1 filled",
+                bool(self.day1_schedule_lines()),
+                "Add Day 1 schedule items in the Schedule section.",
+            ),
+            (
+                "At least one coach attached",
+                has_coach,
+                "Attach at least one coach in the Coaches inline at the bottom of the Event form.",
+            ),
+            (
+                "Application form open & enabled",
+                bool(self.application_open and has_open_form),
+                "Create an open Form under Applications → Forms and tick Application open on this Event.",
+            ),
+        ]
+
     @property
     def is_online(self):
         return self.workshop_type == "remote"

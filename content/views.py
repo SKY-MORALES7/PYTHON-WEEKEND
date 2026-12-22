@@ -83,6 +83,48 @@ class EventDetailView(DetailView):
         return context
 
 
+class EventPreviewView(EventDetailView):
+    """Private preview of an Event (draft or published) for its owner and superadmins only."""
+
+    def get_queryset(self):
+        return Event.objects.all()
+
+    def dispatch(self, request, *args, **kwargs):
+        from django.contrib.auth.views import redirect_to_login
+        from django.http import Http404
+        from django.shortcuts import get_object_or_404
+        from django.urls import reverse
+
+        if not request.user.is_authenticated:
+            return redirect_to_login(
+                request.get_full_path(),
+                login_url=reverse("admin:login"),
+            )
+
+        event = get_object_or_404(Event, pk=kwargs.get("pk"))
+        if not event.can_preview(request.user):
+            raise Http404("Event not found.")
+
+        response = super().dispatch(request, *args, **kwargs)
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        response["Cache-Control"] = "no-store"
+        return response
+
+    def get_context_data(self, **kwargs):
+        from django.urls import reverse
+
+        context = super().get_context_data(**kwargs)
+        checks = self.object.readiness_checks()
+        context["preview_mode"] = True
+        context["readiness_checks"] = checks
+        context["readiness_passed"] = sum(1 for _, ok, _ in checks if ok)
+        context["readiness_total"] = len(checks)
+        context["admin_change_url"] = reverse(
+            "admin:content_event_change", args=[self.object.pk]
+        )
+        return context
+
+
 # ─── Phase 3: Event Map ───────────────────────────────────────────────────────
 
 class EventMapView(View):

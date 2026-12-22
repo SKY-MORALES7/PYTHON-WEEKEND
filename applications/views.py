@@ -17,7 +17,7 @@ class ApplicationFormView(View):
     template_name = "applications/event_application.html"
 
     def get(self, request, form_id):
-        application_form = get_object_or_404(Form, pk=form_id, is_open=True)
+        application_form = get_object_or_404(Form, pk=form_id, is_open=True, event__published=True)
         form = DynamicApplicationForm(application_form=application_form)
         return render(request, self.template_name, {
             "form": form,
@@ -37,7 +37,7 @@ class ApplicationFormView(View):
             messages.error(request, "Too many applications submitted recently. Please wait a few minutes before trying again.")
             return redirect("applications:apply", form_id=form_id)
 
-        application_form = get_object_or_404(Form, pk=form_id, is_open=True)
+        application_form = get_object_or_404(Form, pk=form_id, is_open=True, event__published=True)
         form = DynamicApplicationForm(request.POST, application_form=application_form)
 
         if form.is_valid():
