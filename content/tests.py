@@ -749,3 +749,303 @@ class EventShortUrlRedirectTests(TestCase):
         self.assertEqual(self.client.get("/sponsors/").status_code, 200)
         self.assertEqual(self.client.get("/contact/").status_code, 200)
         self.assertEqual(self.client.get("/events/").status_code, 302)
+
+
+@override_settings(ALLOWED_HOSTS=["*"])
+class EventPreviewTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._tmp_media = tempfile.mkdtemp(prefix="pw_preview_media_")
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(cls._tmp_media, ignore_errors=True)
+
+    def setUp(self):
+        self._override = override_settings(
+            MEDIA_ROOT=self._tmp_media,
+            STORAGES={
+                "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+            },
+        )
+        self._override.enable()
+        self.addCleanup(self._override.disable)
+
+        self.superadmin = User.objects.create_superuser(
+            "preview_super", "psuper@example.com", "StrongPass123!"
+        )
+        self.owner = User.objects.create_user(
+            "preview_owner", "powner@example.com", "StrongPass123!", is_staff=True
+        )
+        self.co_organizer = User.objects.create_user(
+            "preview_coorg", "pcoorg@example.com", "StrongPass123!", is_staff=True
+        )
+        self.other_organizer = User.objects.create_user(
+            "preview_other", "pother@example.com", "StrongPass123!", is_staff=True
+        )
+        self.participant = User.objects.create_user(
+            "preview_part", "ppart@example.com", "StrongPass123!", is_staff=False
+        )
+
+        org_group, _ = Group.objects.get_or_create(name="Organizers")
+        for model_cls in (Event, EventPhoto):
+            ct = ContentType.objects.get_for_model(model_cls)
+            org_group.permissions.add(*Permission.objects.filter(content_type=ct))
+        for u in (self.owner, self.co_organizer, self.other_organizer):
+            u.groups.add(org_group)
+
+        now = timezone.now()
+        self.draft_event = Event.objects.create(
+            title="Python Weekend - Enugu Draft",
+            slug="python-weekend-enugu-draft",
+            workshop_type="in_person",
+            start_date=now + timezone.timedelta(days=60),
+            end_date=now + timezone.timedelta(days=62),
+            location="",
+            venue_name="",
+            city="Enugu",
+            country="Nigeria",
+            owner=self.owner,
+            published=False,
+        )
+        self.draft_event.co_organizers.add(self.co_organizer)
+
+        self.published_event = Event.objects.create(
+            title="Python Weekend - Kano Live",
+            slug="python-weekend-kano-live",
+            workshop_type="in_person",
+            start_date=now + timezone.timedelta(days=30),
+            end_date=now + timezone.timedelta(days=32),
+            location="123 Main St",
+            venue_name="Kano Tech Hub",
+            city="Kano",
+            country="Nigeria",
+            owner=self.owner,
+            published=True,
+        )
+
+    def test_owner_and_superuser_get_200_on_draft_preview(self):
+        preview_url = self.draft_event.get_preview_url()
+        self.assertEqual(preview_url, f"/content/events/{self.draft_event.pk}/preview/")
+
+        # Lead organizer (owner)
+        self.client.login(username="preview_owner", password="StrongPass123!")
+        resp_owner = self.client.get(preview_url)
+        self.assertEqual(resp_owner.status_code, 200)
+        self.assertContains(resp_owner, "PREVIEW")
+        self.assertContains(resp_owner, "Draft, not visible to the public")
+        self.assertContains(resp_owner, "Applications open once published")
+        self.assertEqual(resp_owner["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(resp_owner["Cache-Control"], "no-store")
+        self.assertNotContains(resp_owner, "Open public page")
+
+        # Superuser
+        self.client.login(username="preview_super", password="StrongPass123!")
+        resp_super = self.client.get(preview_url)
+        self.assertEqual(resp_super.status_code, 200)
+        self.assertContains(resp_super, "PREVIEW")
+        self.assertEqual(resp_super["X-Robots-Tag"], "noindex, nofollow")
+
+    def test_co_organizer_gets_404_on_preview(self):
+        self.client.login(username="preview_coorg", password="StrongPass123!")
+        resp = self.client.get(self.draft_event.get_preview_url())
+        self.assertEqual(resp.status_code, 404)
+
+    def test_anonymous_redirects_to_admin_login_and_others_get_404(self):
+        preview_url = self.draft_event.get_preview_url()
+
+        # Anonymous -> redirect to /admin/login/?next=...
+        resp_anon = self.client.get(preview_url)
+        self.assertEqual(resp_anon.status_code, 302)
+        self.assertIn(f"/admin/login/?next={preview_url}", resp_anon["Location"])
+
+        # Participant -> 404
+        self.client.login(username="preview_part", password="StrongPass123!")
+        self.assertEqual(self.client.get(preview_url).status_code, 404)
+
+        # Unrelated organizer -> 404
+        self.client.login(username="preview_other", password="StrongPass123!")
+        self.assertEqual(self.client.get(preview_url).status_code, 404)
+
+    def test_public_detail_returns_404_for_draft_and_has_no_preview_banner_for_live(self):
+        # Draft stays 404 publicly even for owner
+        self.client.login(username="preview_owner", password="StrongPass123!")
+        self.assertEqual(
+            self.client.get(f"/content/events/{self.draft_event.slug}/").status_code,
+            404,
+        )
+
+        # Published public page has no preview banner and no X-Robots-Tag
+        self.client.logout()
+        pub_resp = self.client.get(f"/content/events/{self.published_event.slug}/")
+        self.assertEqual(pub_resp.status_code, 200)
+        self.assertNotContains(pub_resp, 'id="event-preview-banner"')
+        self.assertNotIn("X-Robots-Tag", pub_resp)
+
+    def test_preview_works_for_published_event_with_already_live_banner(self):
+        self.client.login(username="preview_owner", password="StrongPass123!")
+        resp = self.client.get(self.published_event.get_preview_url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Already live")
+        self.assertContains(resp, "Open public page")
+        self.assertContains(resp, f"/content/events/{self.published_event.slug}/")
+
+    def test_preview_renders_blank_auto_created_draft_and_hides_meeting_url(self):
+        now = timezone.now()
+        online_draft = Event.objects.create(
+            title="Python Weekend - Online Draft",
+            slug="python-weekend-online-draft",
+            workshop_type="remote",
+            start_date=now + timezone.timedelta(days=60),
+            end_date=now + timezone.timedelta(days=62),
+            meeting_url="https://meet.example.com/secret-room-xyz",
+            owner=self.owner,
+            published=False,
+        )
+        self.client.login(username="preview_owner", password="StrongPass123!")
+        resp = self.client.get(online_draft.get_preview_url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Python Weekend - Online Draft")
+        self.assertNotContains(resp, "https://meet.example.com/secret-room-xyz")
+
+    def test_admin_preview_links_visible_to_owner_and_superuser_but_not_coorganizer(self):
+        change_url = f"/admin/content/event/{self.draft_event.pk}/change/"
+        preview_url = self.draft_event.get_preview_url()
+
+        # Owner sees preview_link, object-tools preview button, Save and preview, and changelist link
+        self.client.login(username="preview_owner", password="StrongPass123!")
+        owner_change = self.client.get(change_url)
+        self.assertEqual(owner_change.status_code, 200)
+        self.assertContains(owner_change, preview_url)
+        self.assertContains(owner_change, 'name="_save_and_preview"')
+        owner_list = self.client.get("/admin/content/event/")
+        self.assertEqual(owner_list.status_code, 200)
+        self.assertContains(owner_list, preview_url)
+
+        # Superuser sees preview links on change page, and NOT on Add form
+        self.client.login(username="preview_super", password="StrongPass123!")
+        super_change = self.client.get(change_url)
+        self.assertEqual(super_change.status_code, 200)
+        self.assertContains(super_change, preview_url)
+        self.assertContains(super_change, 'name="_save_and_preview"')
+        super_add = self.client.get("/admin/content/event/add/")
+        self.assertEqual(super_add.status_code, 200)
+        self.assertNotContains(super_add, "Preview event page")
+        self.assertNotContains(super_add, 'name="_save_and_preview"')
+
+        # Co-organizer can open the change page & list, but sees NO preview link or Save and preview button
+        self.client.login(username="preview_coorg", password="StrongPass123!")
+        coorg_change = self.client.get(change_url)
+        self.assertEqual(coorg_change.status_code, 200)
+        self.assertNotContains(coorg_change, preview_url)
+        self.assertNotContains(coorg_change, 'name="_save_and_preview"')
+        coorg_list = self.client.get("/admin/content/event/")
+        self.assertEqual(coorg_list.status_code, 200)
+        self.assertNotContains(coorg_list, preview_url)
+
+        # Unrelated organizer cannot open the event at all
+        self.client.login(username="preview_other", password="StrongPass123!")
+        other_change = self.client.get(change_url)
+        self.assertEqual(other_change.status_code, 302)
+
+    def test_save_and_preview_redirects_owner_to_preview(self):
+        self.client.login(username="preview_owner", password="StrongPass123!")
+        change_url = f"/admin/content/event/{self.draft_event.pk}/change/"
+        post_data = {
+            "title": "Python Weekend - Enugu Updated",
+            "slug": self.draft_event.slug,
+            "tagline": "Build with Python in Enugu!",
+            "start_date_0": self.draft_event.start_date.strftime("%Y-%m-%d"),
+            "start_date_1": self.draft_event.start_date.strftime("%H:%M:%S"),
+            "end_date_0": self.draft_event.end_date.strftime("%Y-%m-%d"),
+            "end_date_1": self.draft_event.end_date.strftime("%H:%M:%S"),
+            "location": "Independence Layout",
+            "venue_name": "Enugu Hub",
+            "city": "Enugu",
+            "country": "Nigeria",
+            "description": "Hands-on workshop.",
+            "day1_title": "",
+            "day1_schedule": "09:00 — Setup",
+            "day2_title": "",
+            "day2_schedule": "",
+            "day3_title": "",
+            "day3_schedule": "",
+            "what_you_learn": "",
+            "who_should_apply": "",
+            "faq": "",
+            "application_open": "on",
+            "expected_attendees": "50",
+            "custom_html": "",
+            "sponsors_title": "",
+            "schedule_title": "",
+            "photos-TOTAL_FORMS": "0",
+            "photos-INITIAL_FORMS": "0",
+            "photos-MIN_NUM_FORMS": "0",
+            "photos-MAX_NUM_FORMS": "1000",
+            "event_coaches-TOTAL_FORMS": "0",
+            "event_coaches-INITIAL_FORMS": "0",
+            "event_coaches-MIN_NUM_FORMS": "0",
+            "event_coaches-MAX_NUM_FORMS": "1000",
+            "event_sponsors-TOTAL_FORMS": "0",
+            "event_sponsors-INITIAL_FORMS": "0",
+            "event_sponsors-MIN_NUM_FORMS": "0",
+            "event_sponsors-MAX_NUM_FORMS": "1000",
+            "_save_and_preview": "Save and preview",
+        }
+        resp = self.client.post(change_url, post_data)
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp["Location"], self.draft_event.get_preview_url())
+        self.draft_event.refresh_from_db()
+        self.assertEqual(self.draft_event.title, "Python Weekend - Enugu Updated")
+
+    def test_readiness_checks_flag_missing_fields_and_pass_when_complete(self):
+        from applications.models import Form
+        from coach.models import Coach
+        from .models import EventCoach
+
+        # Fresh draft: only future dates pass initially
+        initial = dict((label, ok) for label, ok, _ in self.draft_event.readiness_checks())
+        self.assertFalse(initial["Banner image uploaded"])
+        self.assertFalse(initial["Tagline and About filled in"])
+        self.assertTrue(initial["Start & end dates set in the future"])
+        self.assertFalse(initial["Venue name and address filled"])
+        self.assertFalse(initial["Schedule Day 1 filled"])
+        self.assertFalse(initial["At least one coach attached"])
+        self.assertFalse(initial["Application form open & enabled"])
+
+        # Complete all fields
+        self.draft_event.image = _make_test_image("banner.png")
+        self.draft_event.tagline = "Learn Python!"
+        self.draft_event.description = "A weekend of coding."
+        self.draft_event.venue_name = "Enugu Innovation Hub"
+        self.draft_event.location = "42 Ogui Rd"
+        self.draft_event.day1_schedule = "09:00 — Welcome"
+        self.draft_event.application_open = True
+        self.draft_event.save()
+
+        coach = Coach.objects.create(name="Ada Coach", active=True)
+        EventCoach.objects.create(event=self.draft_event, coach=coach, order=0)
+        Form.objects.create(event=self.draft_event, text_header="Apply", is_open=True)
+
+        completed = self.draft_event.readiness_checks()
+        self.assertTrue(all(ok for _, ok, _ in completed))
+
+    def test_application_form_view_does_not_leak_unpublished_draft_event(self):
+        from applications.models import Form
+
+        draft_form = Form.objects.create(
+            event=self.draft_event,
+            text_header="Secret Draft Form",
+            is_open=True,
+        )
+        self.assertEqual(
+            self.client.get(f"/applications/apply/{draft_form.pk}/").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(f"/applications/apply/{draft_form.pk}/", {}).status_code,
+            404,
+        )

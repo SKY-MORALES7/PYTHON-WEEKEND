@@ -915,6 +915,9 @@ class OrganizerApplication(models.Model):
         )
 
         # Dispatch personalized approval emails in a background thread
+        edit_draft_url = f"{site_url}/admin/content/event/{event.pk}/change/"
+        preview_draft_url = f"{site_url}{event.get_preview_url()}"
+
         def _send_approval_emails():
             # 1. Lead Organizer email (with Admin credentials / login details)
             role_label = "Lead Organizer"
@@ -930,6 +933,9 @@ class OrganizerApplication(models.Model):
                     f"Login URL: {site_url}/admin/\n"
                     f"Username: {lead_cred['username']}\n"
                     f"Password: (Use your existing account password)\n\n"
+                    f"Quick Links for Your Draft Event:\n"
+                    f"Edit your draft: {edit_draft_url}\n"
+                    f"Preview your event page: {preview_draft_url}\n\n"
                     f"Please log in to your admin portal to begin managing your workshop draft, review applications, and coordinate details.\n\n"
                     f"Best regards,\nThe {site_name} Team\n"
                     f"{site_url}\n"
@@ -938,7 +944,9 @@ class OrganizerApplication(models.Model):
                 <p style="margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; font-size: 12px; color: #64748b;">Your Admin Login Details</p>
                 <p style="margin: 0 0 4px 0;"><strong>Login URL:</strong> <a href="{site_url}/admin/" style="color: #0284c7;">{site_url}/admin/</a></p>
                 <p style="margin: 0 0 4px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(lead_cred['username'])}</code></p>
-                <p style="margin: 0;"><strong>Password:</strong> <span style="color: #475569; font-style: italic;">Use your existing account password</span></p>"""
+                <p style="margin: 0 0 10px 0;"><strong>Password:</strong> <span style="color: #475569; font-style: italic;">Use your existing account password</span></p>
+                <p style="margin: 0 0 4px 0;"><strong>Edit Draft Event:</strong> <a href="{edit_draft_url}" style="color: #0284c7;">{edit_draft_url}</a></p>
+                <p style="margin: 0;"><strong>Preview Event Page:</strong> <a href="{preview_draft_url}" style="color: #0284c7;">{preview_draft_url}</a></p>"""
                 password_notice_html = ""
                 headline_text = f"Welcome Back, {escape(role_label)}! 🎉"
                 intro_text = f"Congratulations! Your application to organize a <strong>{site_name}</strong> workshop has been approved. Your existing organizer account has been linked to your new event draft as a <strong>{escape(role_label)}</strong>."
@@ -951,6 +959,9 @@ class OrganizerApplication(models.Model):
                     f"Login URL: {site_url}/admin/\n"
                     f"Username: {lead_cred['username']}\n"
                     f"Password: {lead_cred['password']}\n\n"
+                    f"Quick Links for Your Draft Event:\n"
+                    f"Edit your draft: {edit_draft_url}\n"
+                    f"Preview your event page: {preview_draft_url}\n\n"
                     f"Important: This is a temporary password — please log in and change your password immediately "
                     f"(click 'Change Password' in the top-right corner of the Admin dashboard, or visit {site_url}/admin/password_change/).\n\n"
                     f"Please log in to manage your event, view attendee applications, and coordinate with your team.\n\n"
@@ -961,7 +972,9 @@ class OrganizerApplication(models.Model):
                 <p style="margin: 0 0 8px 0; font-weight: bold; text-transform: uppercase; font-size: 12px; color: #64748b;">Your Admin Login Details</p>
                 <p style="margin: 0 0 4px 0;"><strong>Login URL:</strong> <a href="{site_url}/admin/" style="color: #0284c7;">{site_url}/admin/</a></p>
                 <p style="margin: 0 0 4px 0;"><strong>Username:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(lead_cred['username'])}</code></p>
-                <p style="margin: 0;"><strong>Password:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(lead_cred['password'])}</code></p>"""
+                <p style="margin: 0 0 10px 0;"><strong>Password:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 3px; font-weight: bold;">{escape(lead_cred['password'])}</code></p>
+                <p style="margin: 0 0 4px 0;"><strong>Edit Draft Event:</strong> <a href="{edit_draft_url}" style="color: #0284c7;">{edit_draft_url}</a></p>
+                <p style="margin: 0;"><strong>Preview Event Page:</strong> <a href="{preview_draft_url}" style="color: #0284c7;">{preview_draft_url}</a></p>"""
                 password_notice_html = f"""
               <div style="background-color: #fffbeb; border: 1.5px solid #f59e0b; border-left: 4px solid #f59e0b; padding: 12px 16px; margin: 16px 0; font-size: 14px; color: #78350f; line-height: 1.55;">
                 <strong>Security Reminder:</strong> This is a temporary password — <strong>please log in and change your password immediately</strong> using the <a href="{site_url}/admin/password_change/" style="color: #0284c7; font-weight: bold;">Change Password</a> link in the top-right corner of your Admin dashboard.

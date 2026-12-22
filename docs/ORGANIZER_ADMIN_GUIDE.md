@@ -240,13 +240,14 @@ Use the inline tables at the bottom of the Event form:
 
 ### Pre-Publish Checklist for Organizers
 
-Before ticking **`Published`** on your event:
+**Preview, then publish.** Before ticking **`Published`** on your event:
 1. Update `Title`, `Tagline`, `Start date`, `End date`, `City`, `Country`, and either physical venue details (`In-Person`) or `Online meeting URL` (`Online / Remote`).
 2. Upload a crisp event banner image (JPG/PNG/WebP, under 8 MB).
 3. Fill in `Description`, `Schedule` (Days 1–3), `What you learn`, `Who should apply`, and `FAQ`.
 4. Attach your local `Coaches` and `Sponsors`.
 5. Create an attendee **Form** under `Applications → Forms` (see Section 5) and ensure both `Form.is_open` and `Event.application_open` are checked.
-6. Check **`Published`** and click **Save**.
+6. Click **Save and preview** (or **Preview event page ↗** in the Core section / top-right tools) to inspect the private draft page and review the collapsible **Publish checklist**. *(Private event preview is available to the Lead Organizer and Superadmins only; co-organizers do not have preview access.)*
+7. Check **`Published`** and click **Save**.
 
 ### Deleting Events & Cascade Behavior
 
