@@ -217,11 +217,14 @@ class EventShortUrlRedirectView(View):
             return True
         return f"-{key}-" in f"-{slug_val}-"
 
+    def _render_event(self, request, event):
+        request._pw_active_nav_override = "/events/"
+        return EventDetailView.as_view()(request, slug=event.slug)
+
     def get(self, request, event_key):
         from django.contrib.flatpages.models import FlatPage
         from django.contrib.sites.shortcuts import get_current_site
         from django.http import Http404
-        from django.shortcuts import redirect
         from django.utils.text import slugify
 
         normalized = slugify(event_key or "")
@@ -247,25 +250,25 @@ class EventShortUrlRedirectView(View):
         # 1. Exact slug match (e.g. /python-weekend-abuja/)
         exact_slug = [e for e in published if (e.slug or "").lower() == normalized]
         if exact_slug:
-            return redirect("content:event_detail", slug=self._pick_best_event(exact_slug, now).slug)
+            return self._render_event(request, self._pick_best_event(exact_slug, now))
 
         # 2. Prefixed slug match (e.g. /abuja/ -> python-weekend-abuja or python-weekend-abuja-2)
         prefixed_key = f"python-weekend-{normalized}"
         prefixed_exact = [e for e in published if (e.slug or "").lower() == prefixed_key]
         if prefixed_exact:
-            return redirect("content:event_detail", slug=self._pick_best_event(prefixed_exact, now).slug)
+            return self._render_event(request, self._pick_best_event(prefixed_exact, now))
 
         prefixed_edition = [
             e for e in published
             if (e.slug or "").lower().startswith(f"{prefixed_key}-")
         ]
         if prefixed_edition:
-            return redirect("content:event_detail", slug=self._pick_best_event(prefixed_edition, now).slug)
+            return self._render_event(request, self._pick_best_event(prefixed_edition, now))
 
         # 3. Exact slugified city match (e.g. city="Abuja")
         city_exact = [e for e in published if slugify(e.city or "") == normalized]
         if city_exact:
-            return redirect("content:event_detail", slug=self._pick_best_event(city_exact, now).slug)
+            return self._render_event(request, self._pick_best_event(city_exact, now))
 
         # 4. Whole-segment match on city, slug, or title (e.g. city="FCT - Abuja")
         segment_matches = [
@@ -275,6 +278,6 @@ class EventShortUrlRedirectView(View):
             or self._token_match(e.title, normalized)
         ]
         if segment_matches:
-            return redirect("content:event_detail", slug=self._pick_best_event(segment_matches, now).slug)
+            return self._render_event(request, self._pick_best_event(segment_matches, now))
 
         raise Http404("Event not found.")

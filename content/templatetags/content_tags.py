@@ -307,7 +307,11 @@ def _get_menu_items(position, request=None):
             result = _get_default_header_menu()
 
     if position == "header":
-        current_path = getattr(request, "path", "") if request is not None else ""
+        current_path = (
+            (getattr(request, "_pw_active_nav_override", None) or getattr(request, "path", ""))
+            if request is not None
+            else ""
+        )
         _attach_active_flags(result, current_path)
 
     if request is not None:

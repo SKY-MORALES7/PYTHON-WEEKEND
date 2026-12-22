@@ -718,20 +718,24 @@ class EventShortUrlRedirectTests(TestCase):
             published=False,
         )
 
-    def test_short_city_url_redirects_to_upcoming_event(self):
+    def test_short_city_url_renders_upcoming_event_in_place(self):
         resp = self.client.get("/abuja/")
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp["Location"], "/content/events/python-weekend-abuja/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Python Weekend - Abuja")
+        self.assertContains(resp, 'rel="canonical"')
+        self.assertContains(resp, "/content/events/python-weekend-abuja/")
+        self.assertContains(resp, "pw-nav-active")
 
-        # Without trailing slash: APPEND_SLASH redirects to /abuja/ -> /content/events/python-weekend-abuja/
+        # Without trailing slash: APPEND_SLASH redirects to /abuja/ which renders 200 directly
         resp_noslash = self.client.get("/abuja", follow=False)
         self.assertEqual(resp_noslash.status_code, 301)
         self.assertEqual(resp_noslash["Location"], "/abuja/")
 
-    def test_exact_slug_redirects_to_specific_edition(self):
+    def test_exact_slug_renders_specific_edition_in_place(self):
         resp = self.client.get("/python-weekend-abuja-2025/")
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp["Location"], "/content/events/python-weekend-abuja-2025/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Python Weekend - Abuja 2025")
+        self.assertContains(resp, "/content/events/python-weekend-abuja-2025/")
 
     def test_unpublished_event_returns_404(self):
         resp = self.client.get("/lagos/")

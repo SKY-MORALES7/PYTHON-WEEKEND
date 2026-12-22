@@ -3,6 +3,10 @@
 {% load media_tags %}
 {% block title %}{{ event.title }} — Python Weekend{% endblock %}
 
+{% block extra_head %}
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{% url 'content:event_detail' event.slug %}" />
+{% endblock %}
+
 {% block content %}
 
 <!-- ── HERO ── -->
