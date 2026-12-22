@@ -350,16 +350,21 @@ class EventApplicationAdmin(admin.ModelAdmin):
 class QuestionInlineForm(forms.ModelForm):
     class Meta:
         model = Question
-        fields = ("title", "question_type", "choices", "is_required")
+        fields = ("title", "help_text", "question_type", "choices", "is_required")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk and self.instance.is_builtin:
-            for fname in ("title", "question_type", "choices", "is_required"):
+            for fname in ("title", "help_text", "question_type", "choices", "is_required"):
                 if fname in self.fields:
                     self.fields[fname].disabled = True
             if "title" in self.fields:
-                slot = "#1 (Always 1st)" if self.instance.is_builtin_name else "#2 (Always 2nd)"
+                if self.instance.is_builtin_first_name:
+                    slot = "#1 (Always 1st)"
+                elif self.instance.is_builtin_last_name:
+                    slot = "#2 (Always 2nd)"
+                else:
+                    slot = "#3 (Always 3rd)"
                 self.fields["title"].help_text = (
                     f"Built-in required field {slot}. Its position and requirement cannot be changed."
                 )
@@ -378,7 +383,7 @@ class QuestionInlineFormSet(forms.BaseInlineFormSet):
                 continue
             if form.instance and form.instance.pk and form.instance.is_builtin and form.cleaned_data.get("DELETE"):
                 raise forms.ValidationError(
-                    "Full Name (#1) and Email Address (#2) are built-in required fields and cannot be deleted."
+                    "First Name (#1), Last Name (#2), and Email Address (#3) are built-in required fields and cannot be deleted."
                 )
 
 
@@ -389,10 +394,10 @@ class QuestionInline(admin.StackedInline):
     extra = 1
     verbose_name = "Question"
     verbose_name_plural = (
-        "Questions — 'Full Name' (#1) and 'Email Address' (#2) are built-in required fields "
-        "and always appear first. Custom questions are numbered automatically (#3, #4…)"
+        "Questions — 'First Name' (#1), 'Last Name' (#2), and 'Email Address' (#3) are built-in required fields. "
+        "Default workshop questions (#4+) are pre-filled on new forms and can be edited, deleted, or extended."
     )
-    fields = ("title", "question_type", "choices", "is_required")
+    fields = ("title", "help_text", "question_type", "choices", "is_required")
     ordering = ("order", "id")
     formfield_overrides = {
         models.TextField: {'widget': admin.widgets.AdminTextareaWidget(attrs={'rows': 3, 'cols': 60})},
@@ -497,7 +502,7 @@ class QuestionAdmin(admin.ModelAdmin):
         if skipped_builtin:
             self.message_user(
                 request,
-                "Full Name (#1) and Email Address (#2) are required built-in questions and were kept intact.",
+                "First Name (#1), Last Name (#2), and Email Address (#3) are required built-in questions and were kept intact.",
                 level=messages.WARNING,
             )
 
@@ -560,7 +565,11 @@ class QuestionAdmin(admin.ModelAdmin):
             for ev in accessible_events:
                 ev_questions = list(base_qs.filter(form__event=ev).order_by("order", "id"))
                 ev_questions.sort(
-                    key=lambda q: (0 if q.is_builtin_name else (1 if q.is_builtin_email else 2), q.order, q.id)
+                    key=lambda q: (
+                        0 if q.is_builtin_first_name else (1 if q.is_builtin_last_name else (2 if q.is_builtin_email else 3)),
+                        q.order,
+                        q.id,
+                    )
                 )
                 ev_form = Form.objects.filter(event=ev).order_by("-created_at").first()
                 if ev.end_date:

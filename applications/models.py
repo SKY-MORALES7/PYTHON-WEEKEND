@@ -358,39 +358,76 @@ class Form(models.Model):
         return f"Form for {self.event.title}"
 
     def resequence_questions(self):
-        """Ensure Full Name is #1, Email Address is #2 (both required), and custom questions are #3, #4, ... sequentially."""
+        """Ensure First Name (#1), Last Name (#2), and Email Address (#3) are required & first, and custom questions are #4, #5, ... sequentially."""
         if not self.pk:
             return
 
         qs = list(self.questions.all().order_by("id"))
-        name_q = next((q for q in qs if (q.title or "").strip().lower() == "full name"), None)
-        if name_q is None:
-            name_q = next((q for q in qs if (q.title or "").strip().lower() in ("your name", "name")), None)
+
+        # Locate or migrate legacy "Full Name" -> "First Name"
+        first_q = next(
+            (q for q in qs if (q.title or "").strip().lower() in ("first name", "your first name")),
+            None,
+        )
+        if first_q is None:
+            legacy_name_q = next(
+                (q for q in qs if (q.title or "").strip().lower() in ("full name", "your name", "name")),
+                None,
+            )
+            if legacy_name_q is not None:
+                Question.objects.filter(pk=legacy_name_q.pk).update(
+                    title="First Name", question_type="text", is_required=True, order=1
+                )
+                legacy_name_q.title = "First Name"
+                legacy_name_q.question_type = "text"
+                legacy_name_q.is_required = True
+                legacy_name_q.order = 1
+                first_q = legacy_name_q
+
+        last_q = next(
+            (q for q in qs if q != first_q and (q.title or "").strip().lower() in ("last name", "surname", "your last name")),
+            None,
+        )
 
         email_q = next(
-            (q for q in qs if q != name_q and (q.title or "").strip().lower() == "email address"),
+            (q for q in qs if q not in (first_q, last_q) and (q.title or "").strip().lower() == "email address"),
             None,
         )
         if email_q is None:
             email_q = next(
-                (q for q in qs if q != name_q and q.question_type == "email"),
+                (q for q in qs if q not in (first_q, last_q) and q.question_type == "email"),
                 None,
             )
 
-        if name_q is None:
-            name_q = Question(
+        if first_q is None:
+            first_q = Question(
                 form=self,
-                title="Full Name",
+                title="First Name",
                 question_type="text",
                 is_required=True,
                 order=1,
             )
-            name_q._skip_resequence = True
-            name_q.save()
-        elif name_q.order != 1 or not name_q.is_required:
-            Question.objects.filter(pk=name_q.pk).update(order=1, is_required=True)
-            name_q.order = 1
-            name_q.is_required = True
+            first_q._skip_resequence = True
+            first_q.save()
+        elif first_q.order != 1 or not first_q.is_required:
+            Question.objects.filter(pk=first_q.pk).update(order=1, is_required=True)
+            first_q.order = 1
+            first_q.is_required = True
+
+        if last_q is None:
+            last_q = Question(
+                form=self,
+                title="Last Name",
+                question_type="text",
+                is_required=True,
+                order=2,
+            )
+            last_q._skip_resequence = True
+            last_q.save()
+        elif last_q.order != 2 or not last_q.is_required:
+            Question.objects.filter(pk=last_q.pk).update(order=2, is_required=True)
+            last_q.order = 2
+            last_q.is_required = True
 
         if email_q is None:
             email_q = Question(
@@ -398,19 +435,20 @@ class Form(models.Model):
                 title="Email Address",
                 question_type="email",
                 is_required=True,
-                order=2,
+                order=3,
             )
             email_q._skip_resequence = True
             email_q.save()
-        elif email_q.order != 2 or not email_q.is_required or email_q.question_type != "email":
-            Question.objects.filter(pk=email_q.pk).update(order=2, is_required=True, question_type="email")
-            email_q.order = 2
+        elif email_q.order != 3 or not email_q.is_required or email_q.question_type != "email":
+            Question.objects.filter(pk=email_q.pk).update(order=3, is_required=True, question_type="email")
+            email_q.order = 3
             email_q.is_required = True
 
-        custom_qs = [q for q in qs if q.pk not in (name_q.pk, email_q.pk)]
-        custom_qs.sort(key=lambda q: (q.order if q.order >= 3 else 9999, q.pk))
+        builtin_pks = {first_q.pk, last_q.pk, email_q.pk}
+        custom_qs = [q for q in qs if q.pk not in builtin_pks]
+        custom_qs.sort(key=lambda q: (q.order if q.order >= 4 else 9999, q.pk))
 
-        for idx, cq in enumerate(custom_qs, start=3):
+        for idx, cq in enumerate(custom_qs, start=4):
             if cq.order != idx:
                 Question.objects.filter(pk=cq.pk).update(order=idx)
                 cq.order = idx
@@ -419,16 +457,92 @@ class Form(models.Model):
         is_new = self.pk is None
         super().save(*args, **kwargs)
         if is_new:
-            for builtin_title, builtin_type, builtin_order in (
-                ("Full Name", "text", 1),
-                ("Email Address", "email", 2),
-            ):
+            default_questions = (
+                # Built-in required identity fields (#1–#3, locked)
+                ("First Name", "text", "", "", True, 1),
+                ("Last Name", "text", "", "", True, 2),
+                ("Email Address", "email", "", "", True, 3),
+                # Default workshop questions (#4–#13, editable/deletable by admins)
+                ("Your phone number", "text", "Include your country prefix", "", True, 4),
+                ("Where are you from?", "text", "City, Country", "", True, 5),
+                ("How old are you?", "number", "", "", False, 6),
+                (
+                    "Which operating system do you use?",
+                    "choices",
+                    "",
+                    "macOS\nWindows\nLinux",
+                    True,
+                    7,
+                ),
+                (
+                    "What is your current level of experience with programming?",
+                    "choices",
+                    "",
+                    (
+                        "I'm a total beginner, I don't know anything about it\n"
+                        "I've tried some HTML or CSS before\n"
+                        "I've tried some JavaScript before\n"
+                        "I've done a few lessons of Python\n"
+                        "I've built a website before\n"
+                        "I work as a programmer"
+                    ),
+                    True,
+                    8,
+                ),
+                (
+                    "If you checked anything other than beginner, could you tell us a bit more about your programming knowledge?",
+                    "paragraph",
+                    "",
+                    "",
+                    False,
+                    9,
+                ),
+                (
+                    "What is your current occupation?",
+                    "paragraph",
+                    "What is your current job? Are you a student?",
+                    "",
+                    True,
+                    10,
+                ),
+                (
+                    "Why do you want to attend the workshop?",
+                    "paragraph",
+                    "Tell us about your motivations and aspirations.",
+                    "",
+                    True,
+                    11,
+                ),
+                (
+                    "How are you planning to share what you've learnt with others?",
+                    "paragraph",
+                    (
+                        "Python Weekend is a volunteer-run organisation and we look for people who are active "
+                        "and can help us grow the community — by organising an event in your city, talking about "
+                        "Python Weekend at local meetups, writing a blog, or simply teaching your friends."
+                    ),
+                    "",
+                    False,
+                    12,
+                ),
+                (
+                    "How did you hear about Python Weekend?",
+                    "choices",
+                    "",
+                    "Facebook\nTwitter / X\nInstagram\nLinkedIn\nFrom a friend\nLocal tech community\nOther",
+                    False,
+                    13,
+                ),
+            )
+            for q_title, q_type, q_help, q_choices, q_req, q_order in default_questions:
                 q = Question(
                     form=self,
-                    title=builtin_title,
-                    question_type=builtin_type,
-                    is_required=True,
-                    order=builtin_order,
+                    title=q_title,
+                    question_type=q_type,
+                    help_text=q_help,
+                    choices=q_choices,
+                    is_required=q_req,
+                    order=q_order,
                 )
                 q._skip_resequence = True
                 q.save()
@@ -471,22 +585,30 @@ class Question(models.Model):
         return self.title
 
     @property
+    def is_builtin_first_name(self):
+        return (self.title or "").strip().lower() in ("first name", "your first name", "full name", "your name", "name") and self.order in (0, 1)
+
+    @property
+    def is_builtin_last_name(self):
+        return (self.title or "").strip().lower() in ("last name", "surname", "your last name") and self.order in (0, 1, 2)
+
+    @property
     def is_builtin_name(self):
-        return (self.title or "").strip().lower() in ("full name", "your name", "name") and self.order in (0, 1)
+        return self.is_builtin_first_name or self.is_builtin_last_name
 
     @property
     def is_builtin_email(self):
         t = (self.title or "").strip().lower()
-        return (t in ("email address", "email", "your email") or self.question_type == "email") and self.order in (0, 1, 2)
+        return (t in ("email address", "email", "your email") or self.question_type == "email") and self.order in (0, 1, 2, 3)
 
     @property
     def is_builtin(self):
-        return self.is_builtin_name or self.is_builtin_email
+        return self.is_builtin_first_name or self.is_builtin_last_name or self.is_builtin_email
 
     def save(self, *args, **kwargs):
         skip_reseq = getattr(self, "_skip_resequence", False)
-        if not skip_reseq and self.pk is None and (self.title or "").strip().lower() not in ("full name", "email address"):
-            if not self.order or self.order < 3:
+        if not skip_reseq and self.pk is None and (self.title or "").strip().lower() not in ("first name", "last name", "email address"):
+            if not self.order or self.order < 4:
                 self.order = 9999
         super().save(*args, **kwargs)
         if not skip_reseq and self.form_id:

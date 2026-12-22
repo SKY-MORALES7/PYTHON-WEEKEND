@@ -42,15 +42,23 @@ class ApplicationFormView(View):
 
         if form.is_valid():
             applicant_email = ""
-            applicant_name = ""
+            applicant_first_name = ""
+            applicant_last_name = ""
+            fallback_name = ""
             for question in application_form.questions.all():
                 field_name = f"question_{question.pk}"
-                val = form.cleaned_data.get(field_name, "")
-                q_title = question.title.lower()
+                val = str(form.cleaned_data.get(field_name, "") or "").strip()
+                q_title = (question.title or "").strip().lower()
                 if (question.question_type == "email" or "email" in q_title) and not applicant_email:
-                    applicant_email = str(val).strip()
-                if "name" in q_title and not applicant_name:
-                    applicant_name = str(val).strip()
+                    applicant_email = val
+                if (question.is_builtin_first_name or "first name" in q_title) and not applicant_first_name:
+                    applicant_first_name = val
+                elif (question.is_builtin_last_name or "last name" in q_title or "surname" in q_title) and not applicant_last_name:
+                    applicant_last_name = val
+                elif "name" in q_title and not fallback_name:
+                    fallback_name = val
+
+            applicant_name = f"{applicant_first_name} {applicant_last_name}".strip() or fallback_name
 
             from .models import EventApplication
             from .participants import is_event_organizer
