@@ -77,7 +77,7 @@
 {% endif %}
 
 <!-- ── HERO ── -->
-<section class="relative min-h-[45vh] md:min-h-[50vh] flex items-end overflow-hidden border-b-2.5 border-shield-navy bg-shield-navy" style="background-color: #16213E;">
+<section class="relative flex items-center overflow-hidden border-b-2.5 border-shield-navy bg-shield-navy" style="background-color: #16213E; min-height: 40vh;">
   {% if event.image %}
   <img src="{{ event.image.url }}" alt="{{ event.title }}"
        class="absolute inset-0 w-full h-full object-cover" />
@@ -87,9 +87,8 @@
   {% endif %}
   <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(105deg, rgba(22, 33, 62, 0.95) 0%, rgba(22, 33, 62, 0.82) 40%, rgba(22, 33, 62, 0.45) 75%, rgba(22, 33, 62, 0.2) 100%), linear-gradient(to top, rgba(22, 33, 62, 0.92) 0%, rgba(22, 33, 62, 0.35) 60%, transparent 100%);"></div>
 
-  <div class="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 w-full z-10">
-    <a href="{% url 'content:event_list' %}" class="btn-all-events-hero">&larr; All Events</a>
-    <div class="flex items-center gap-2 mt-2 mb-3">
+  <div class="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 w-full z-10" style="padding-top: 2.5rem; padding-bottom: 3.5rem;">
+    <div class="flex items-center gap-2 mb-3">
       <span class="w-2.5 h-2.5 rounded-full {% if event.is_upcoming %}bg-[#FFB800] animate-pulse{% else %}bg-slate-400{% endif %}"></span>
       <span class="font-mono text-xs font-bold uppercase tracking-widest px-2.5 py-1 border-2 border-white text-white bg-shield-navy shadow-brutal-sm">
         {% if event.is_upcoming %}Upcoming Event{% else %}Past Event{% endif %}
