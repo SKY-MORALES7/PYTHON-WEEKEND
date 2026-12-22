@@ -358,7 +358,7 @@ class Form(models.Model):
         return f"Form for {self.event.title}"
 
     def resequence_questions(self):
-        """Ensure First Name (#1), Last Name (#2), and Email Address (#3) are required & first, and custom questions are #4, #5, ... sequentially."""
+        """Ensure First Name (#1), Last Name (#2), Other Names (#3, optional), and Email Address (#4) appear first, and custom questions are #5, #6, ... sequentially."""
         if not self.pk:
             return
 
@@ -389,13 +389,22 @@ class Form(models.Model):
             None,
         )
 
+        other_q = next(
+            (
+                q for q in qs
+                if q not in (first_q, last_q)
+                and (q.title or "").strip().lower() in ("other names", "other name", "middle name")
+            ),
+            None,
+        )
+
         email_q = next(
-            (q for q in qs if q not in (first_q, last_q) and (q.title or "").strip().lower() == "email address"),
+            (q for q in qs if q not in (first_q, last_q, other_q) and (q.title or "").strip().lower() == "email address"),
             None,
         )
         if email_q is None:
             email_q = next(
-                (q for q in qs if q not in (first_q, last_q) and q.question_type == "email"),
+                (q for q in qs if q not in (first_q, last_q, other_q) and q.question_type == "email"),
                 None,
             )
 
@@ -429,26 +438,41 @@ class Form(models.Model):
             last_q.order = 2
             last_q.is_required = True
 
+        if other_q is None:
+            other_q = Question(
+                form=self,
+                title="Other Names",
+                question_type="text",
+                is_required=False,
+                order=3,
+            )
+            other_q._skip_resequence = True
+            other_q.save()
+        elif other_q.order != 3 or other_q.is_required:
+            Question.objects.filter(pk=other_q.pk).update(order=3, is_required=False)
+            other_q.order = 3
+            other_q.is_required = False
+
         if email_q is None:
             email_q = Question(
                 form=self,
                 title="Email Address",
                 question_type="email",
                 is_required=True,
-                order=3,
+                order=4,
             )
             email_q._skip_resequence = True
             email_q.save()
-        elif email_q.order != 3 or not email_q.is_required or email_q.question_type != "email":
-            Question.objects.filter(pk=email_q.pk).update(order=3, is_required=True, question_type="email")
-            email_q.order = 3
+        elif email_q.order != 4 or not email_q.is_required or email_q.question_type != "email":
+            Question.objects.filter(pk=email_q.pk).update(order=4, is_required=True, question_type="email")
+            email_q.order = 4
             email_q.is_required = True
 
-        builtin_pks = {first_q.pk, last_q.pk, email_q.pk}
+        builtin_pks = {first_q.pk, last_q.pk, other_q.pk, email_q.pk}
         custom_qs = [q for q in qs if q.pk not in builtin_pks]
-        custom_qs.sort(key=lambda q: (q.order if q.order >= 4 else 9999, q.pk))
+        custom_qs.sort(key=lambda q: (q.order if q.order >= 5 else 9999, q.pk))
 
-        for idx, cq in enumerate(custom_qs, start=4):
+        for idx, cq in enumerate(custom_qs, start=5):
             if cq.order != idx:
                 Question.objects.filter(pk=cq.pk).update(order=idx)
                 cq.order = idx
@@ -458,21 +482,22 @@ class Form(models.Model):
         super().save(*args, **kwargs)
         if is_new:
             default_questions = (
-                # Built-in required identity fields (#1–#3, locked)
+                # Built-in identity fields (#1–#4, locked; Other Names is optional)
                 ("First Name", "text", "", "", True, 1),
                 ("Last Name", "text", "", "", True, 2),
-                ("Email Address", "email", "", "", True, 3),
-                # Default workshop questions (#4–#13, editable/deletable by admins)
-                ("Your phone number", "text", "Include your country prefix", "", True, 4),
-                ("Where are you from?", "text", "City, Country", "", True, 5),
-                ("How old are you?", "number", "", "", False, 6),
+                ("Other Names", "text", "", "", False, 3),
+                ("Email Address", "email", "", "", True, 4),
+                # Default workshop questions (#5–#14, editable/deletable by admins)
+                ("Your phone number", "text", "Include your country prefix", "", True, 5),
+                ("Where are you from?", "text", "City, Country", "", True, 6),
+                ("How old are you?", "number", "", "", False, 7),
                 (
                     "Which operating system do you use?",
                     "choices",
                     "",
                     "macOS\nWindows\nLinux",
                     True,
-                    7,
+                    8,
                 ),
                 (
                     "What is your current level of experience with programming?",
@@ -487,7 +512,7 @@ class Form(models.Model):
                         "I work as a programmer"
                     ),
                     True,
-                    8,
+                    9,
                 ),
                 (
                     "If you checked anything other than beginner, could you tell us a bit more about your programming knowledge?",
@@ -495,7 +520,7 @@ class Form(models.Model):
                     "",
                     "",
                     False,
-                    9,
+                    10,
                 ),
                 (
                     "What is your current occupation?",
@@ -503,7 +528,7 @@ class Form(models.Model):
                     "What is your current job? Are you a student?",
                     "",
                     True,
-                    10,
+                    11,
                 ),
                 (
                     "Why do you want to attend the workshop?",
@@ -511,7 +536,7 @@ class Form(models.Model):
                     "Tell us about your motivations and aspirations.",
                     "",
                     True,
-                    11,
+                    12,
                 ),
                 (
                     "How are you planning to share what you've learnt with others?",
@@ -523,7 +548,7 @@ class Form(models.Model):
                     ),
                     "",
                     False,
-                    12,
+                    13,
                 ),
                 (
                     "How did you hear about Python Weekend?",
@@ -531,7 +556,7 @@ class Form(models.Model):
                     "",
                     "Facebook\nTwitter / X\nInstagram\nLinkedIn\nFrom a friend\nLocal tech community\nOther",
                     False,
-                    13,
+                    14,
                 ),
             )
             for q_title, q_type, q_help, q_choices, q_req, q_order in default_questions:
@@ -593,22 +618,26 @@ class Question(models.Model):
         return (self.title or "").strip().lower() in ("last name", "surname", "your last name") and self.order in (0, 1, 2)
 
     @property
+    def is_builtin_other_names(self):
+        return (self.title or "").strip().lower() in ("other names", "other name", "middle name") and self.order in (0, 1, 2, 3)
+
+    @property
     def is_builtin_name(self):
-        return self.is_builtin_first_name or self.is_builtin_last_name
+        return self.is_builtin_first_name or self.is_builtin_last_name or self.is_builtin_other_names
 
     @property
     def is_builtin_email(self):
         t = (self.title or "").strip().lower()
-        return (t in ("email address", "email", "your email") or self.question_type == "email") and self.order in (0, 1, 2, 3)
+        return (t in ("email address", "email", "your email") or self.question_type == "email") and self.order in (0, 1, 2, 3, 4)
 
     @property
     def is_builtin(self):
-        return self.is_builtin_first_name or self.is_builtin_last_name or self.is_builtin_email
+        return self.is_builtin_first_name or self.is_builtin_last_name or self.is_builtin_other_names or self.is_builtin_email
 
     def save(self, *args, **kwargs):
         skip_reseq = getattr(self, "_skip_resequence", False)
-        if not skip_reseq and self.pk is None and (self.title or "").strip().lower() not in ("first name", "last name", "email address"):
-            if not self.order or self.order < 4:
+        if not skip_reseq and self.pk is None and (self.title or "").strip().lower() not in ("first name", "last name", "other names", "email address"):
+            if not self.order or self.order < 5:
                 self.order = 9999
         super().save(*args, **kwargs)
         if not skip_reseq and self.form_id:

@@ -14,8 +14,8 @@ class DynamicApplicationForm(forms.Form):
         if application_form is None:
             return
 
-        # Order questions so built-in First Name (#1), Last Name (#2), and Email Address (#3)
-        # always appear first, followed by workshop/custom questions in sequential order (#4, #5, ...)
+        # Order questions so built-in First Name (#1), Last Name (#2), Other Names (#3, optional),
+        # and Email Address (#4) always appear first, followed by workshop/custom questions (#5, #6, ...)
         questions = list(application_form.questions.all())
 
         def question_sort_key(q):
@@ -23,9 +23,11 @@ class DynamicApplicationForm(forms.Form):
                 return (0, q.order, q.pk)
             if q.is_builtin_last_name:
                 return (1, q.order, q.pk)
-            if q.is_builtin_email:
+            if q.is_builtin_other_names:
                 return (2, q.order, q.pk)
-            return (3, q.order, q.pk)
+            if q.is_builtin_email:
+                return (3, q.order, q.pk)
+            return (4, q.order, q.pk)
 
         questions.sort(key=question_sort_key)
 

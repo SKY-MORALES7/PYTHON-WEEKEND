@@ -44,6 +44,7 @@ class ApplicationFormView(View):
             applicant_email = ""
             applicant_first_name = ""
             applicant_last_name = ""
+            applicant_other_names = ""
             fallback_name = ""
             for question in application_form.questions.all():
                 field_name = f"question_{question.pk}"
@@ -55,10 +56,14 @@ class ApplicationFormView(View):
                     applicant_first_name = val
                 elif (question.is_builtin_last_name or "last name" in q_title or "surname" in q_title) and not applicant_last_name:
                     applicant_last_name = val
+                elif (question.is_builtin_other_names or "other name" in q_title or "middle name" in q_title) and not applicant_other_names:
+                    applicant_other_names = val
                 elif "name" in q_title and not fallback_name:
                     fallback_name = val
 
-            applicant_name = f"{applicant_first_name} {applicant_last_name}".strip() or fallback_name
+            applicant_name = " ".join(
+                part for part in (applicant_first_name, applicant_other_names, applicant_last_name) if part
+            ) or fallback_name
 
             from .models import EventApplication
             from .participants import is_event_organizer
