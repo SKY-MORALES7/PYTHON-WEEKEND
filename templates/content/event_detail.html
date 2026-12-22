@@ -10,7 +10,7 @@
 <div id="event-preview-banner"
      role="region"
      aria-label="Event preview mode"
-     style="position:sticky;top:70px;z-index:50;background:#16213E;color:#ffffff;border-bottom:3px solid #FFB800;box-shadow:0 4px 12px rgba(0,0,0,0.25);">
+     style="position:sticky;top:70px;z-index:40;background:#16213E;color:#ffffff;border-bottom:3px solid #FFB800;box-shadow:0 4px 12px rgba(0,0,0,0.25);">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.65rem;">
@@ -114,7 +114,7 @@
 </section>
 
 <!-- ── STICKY SECTION NAV ── -->
-<nav class="bg-white border-b-2.5 border-shield-navy {% if preview_mode %}relative{% else %}sticky top-[70px]{% endif %} z-40 hidden sm:block">
+<nav class="bg-white border-b-2.5 border-shield-navy {% if preview_mode %}relative z-30{% else %}sticky top-[70px] z-40{% endif %} hidden sm:block">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-6 text-xs font-mono font-bold uppercase tracking-wider overflow-x-auto py-3">
     {% if event.is_online %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Online Access</a>{% elif event.venue_name or event.location or event.city or event.latitude %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Venue</a>{% endif %}
     {% if event.description %}<a href="#about" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">About</a>{% endif %}
