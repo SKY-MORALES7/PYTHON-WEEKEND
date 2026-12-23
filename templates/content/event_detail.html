@@ -167,8 +167,8 @@
               This workshop is hosted live online. Approved participants receive direct access to the meeting link inside their Participant Portal.
             </p>
             {% if event.start_date %}
-            <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-0.5 border border-shield-navy/30">
-              Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}
+            <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-1 border border-shield-navy/30 leading-relaxed">
+              Time: {{ event.event_time_summary }}
             </p>
             {% endif %}
           </div>
@@ -204,8 +204,8 @@
               </p>
               {% endif %}
               {% if event.start_date %}
-              <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-0.5 border border-shield-navy/30">
-                Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}
+              <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-1 border border-shield-navy/30 leading-relaxed">
+                Time: {{ event.event_time_summary }}
               </p>
               {% endif %}
             </div>
