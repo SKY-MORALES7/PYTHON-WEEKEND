@@ -1135,3 +1135,52 @@ class EventPreviewTests(TestCase):
         # Superuser -> 200
         self.client.login(username="preview_super", password="StrongPass123!")
         self.assertEqual(self.client.get(preview_url).status_code, 200)
+
+    def test_application_form_requires_terms_and_conditions_checkbox(self):
+        from applications.models import EventApplication, Form
+
+        live_form = Form.objects.create(
+            event=self.published_event,
+            text_header="Apply for Kano Live",
+            is_open=True,
+        )
+        apply_url = f"/applications/apply/{live_form.pk}/"
+
+        # GET renders the mandatory Terms and Conditions checkbox
+        get_resp = self.client.get(apply_url)
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertContains(get_resp, 'name="agree_terms"')
+        self.assertContains(get_resp, "Terms and Conditions")
+
+        payload = {"website": ""}
+        for q in live_form.questions.all():
+            if q.is_builtin_first_name:
+                payload[f"question_{q.pk}"] = "Ada"
+            elif q.is_builtin_last_name:
+                payload[f"question_{q.pk}"] = "Lovelace"
+            elif q.is_builtin_email:
+                payload[f"question_{q.pk}"] = "ada.terms@example.com"
+            elif q.is_required:
+                if q.question_type == "choices":
+                    first_choice = next((c.strip() for c in q.choices.splitlines() if c.strip()), "Yes")
+                    payload[f"question_{q.pk}"] = first_choice
+                elif q.question_type == "number":
+                    payload[f"question_{q.pk}"] = "25"
+                elif q.question_type == "url":
+                    payload[f"question_{q.pk}"] = "https://example.com"
+                else:
+                    payload[f"question_{q.pk}"] = "Test"
+
+        # Submitting without checking Terms & Conditions is blocked
+        bad_resp = self.client.post(apply_url, payload)
+        self.assertEqual(bad_resp.status_code, 200)
+        self.assertContains(
+            bad_resp,
+            "You must agree to the Terms and Conditions before submitting your application.",
+        )
+        self.assertEqual(EventApplication.objects.filter(email="ada.terms@example.com").count(), 0)
+
+        # Submitting with Terms & Conditions checked succeeds
+        ok_resp = self.client.post(apply_url, {**payload, "agree_terms": "on"})
+        self.assertEqual(ok_resp.status_code, 302)
+        self.assertEqual(EventApplication.objects.filter(email="ada.terms@example.com").count(), 1)

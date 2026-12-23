@@ -77,6 +77,14 @@ class DynamicApplicationForm(forms.Form):
                     required=question.is_required,
                 )
 
+        self.fields["agree_terms"] = forms.BooleanField(
+            required=True,
+            label="I agree to the Terms and Conditions",
+            error_messages={
+                "required": "You must agree to the Terms and Conditions before submitting your application.",
+            },
+        )
+
     def save_answers(self, applicant_email, application=None):
         """Persist answers for every question."""
         answers = []
