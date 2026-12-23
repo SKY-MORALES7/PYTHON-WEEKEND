@@ -423,6 +423,54 @@ class FormAdmin(admin.ModelAdmin):
         models.ImageField: {"form_class": ValidatedAdminImageField},
     }
 
+    @admin.display(description="Form preview")
+    def preview_link(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        url = reverse("applications:apply_preview", args=[obj.pk])
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener" '
+            'style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;'
+            'background:#16213E;color:#FFD43B;border:2px solid #16213E;border-radius:6px;'
+            'font-weight:700;font-size:13px;text-decoration:none;">'
+            '&#128065; Preview application form &#8599;</a>'
+            '<span style="margin-left:10px;color:#64748b;font-size:12px;">'
+            'Opens in a new tab (shows saved changes only).</span>',
+            url,
+        )
+
+    def get_list_display(self, request):
+        base = list(super().get_list_display(request))
+
+        def preview_column(obj):
+            if obj and obj.pk and obj.event and obj.event.can_preview(request.user):
+                url = reverse("applications:apply_preview", args=[obj.pk])
+                return format_html(
+                    '<a href="{}" target="_blank" rel="noopener" '
+                    'style="display:inline-block;padding:3px 9px;background:#16213E;color:#FFD43B;'
+                    'border-radius:4px;font-weight:700;font-size:11px;text-decoration:none;white-space:nowrap;">'
+                    'Preview &#8599;</a>',
+                    url,
+                )
+            return "—"
+
+        preview_column.short_description = "Preview"
+        return base + [preview_column]
+
+    def get_readonly_fields(self, request, obj=None):
+        ro = list(super().get_readonly_fields(request, obj))
+        if obj and obj.pk and obj.event and obj.event.can_preview(request.user):
+            ro.append("preview_link")
+        return ro
+
+    def get_fields(self, request, obj=None):
+        fields = list(super().get_fields(request, obj))
+        if obj and obj.pk and obj.event and obj.event.can_preview(request.user):
+            if "preview_link" in fields:
+                fields.remove("preview_link")
+            fields.insert(0, "preview_link")
+        return fields
+
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
         if form.instance and form.instance.pk:

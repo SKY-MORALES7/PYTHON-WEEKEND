@@ -1,12 +1,18 @@
 from django.urls import path
 from django.contrib.auth.views import LogoutView
-from .views import ApplicationFormView, OrganizeWizardView, OrganizeSuccessView
+from .views import (
+    ApplicationFormView,
+    ApplicationFormPreviewView,
+    OrganizeWizardView,
+    OrganizeSuccessView,
+)
 from . import portal_views
 
 app_name = "applications"
 
 urlpatterns = [
     path("apply/<int:form_id>/", ApplicationFormView.as_view(), name="apply"),
+    path("apply/<int:form_id>/preview/", ApplicationFormPreviewView.as_view(), name="apply_preview"),
 
     # Participant portal (also mounted directly at /portal/ in project urls)
     path("portal/", portal_views.dashboard, name="portal_dashboard"),

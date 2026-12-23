@@ -122,6 +122,11 @@ class EventPreviewView(EventDetailView):
         context["admin_change_url"] = reverse(
             "admin:content_event_change", args=[self.object.pk]
         )
+        if not context.get("application_form"):
+            from applications.models import Form
+            context["preview_application_form"] = Form.objects.filter(event=self.object).first()
+        else:
+            context["preview_application_form"] = context["application_form"]
         return context
 
 

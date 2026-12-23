@@ -223,6 +223,50 @@ class ApplicationFormView(View):
         })
 
 
+class ApplicationFormPreviewView(View):
+    """Private preview of an event's Application Form for lead organizers and superadmins only."""
+    template_name = "applications/event_application.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        from django.contrib.auth.views import redirect_to_login
+        from django.http import Http404
+        from django.urls import reverse
+
+        if not request.user.is_authenticated:
+            return redirect_to_login(
+                request.get_full_path(),
+                login_url=reverse("admin:login"),
+            )
+
+        application_form = get_object_or_404(Form.objects.select_related("event"), pk=kwargs.get("form_id"))
+        if not application_form.event.can_preview(request.user):
+            raise Http404("Form not found.")
+
+        self.application_form = application_form
+        response = super().dispatch(request, *args, **kwargs)
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        response["Cache-Control"] = "no-store"
+        return response
+
+    def get(self, request, form_id):
+        from django.urls import reverse
+
+        form = DynamicApplicationForm(application_form=self.application_form)
+        return render(request, self.template_name, {
+            "form": form,
+            "application_form": self.application_form,
+            "preview_mode": True,
+            "admin_form_change_url": reverse("admin:applications_form_change", args=[self.application_form.pk]),
+            "event_preview_url": self.application_form.event.get_preview_url(),
+        })
+
+    def post(self, request, form_id):
+        from django.contrib import messages
+
+        messages.info(request, "Preview mode — form submissions are disabled here.")
+        return redirect("applications:apply_preview", form_id=form_id)
+
+
 # ─────────────────────────────────────────────
 #  ORGANIZER APPLICATION WIZARD  (5-step)
 # ─────────────────────────────────────────────

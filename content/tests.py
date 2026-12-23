@@ -1091,3 +1091,47 @@ class EventPreviewTests(TestCase):
             ["Friday", "Saturday", "Sunday"],
         )
         self.assertContains(resp3, "D3")
+
+    def test_application_form_preview_access_and_rendering(self):
+        from applications.models import EventApplication, Form
+
+        draft_form = Form.objects.create(
+            event=self.draft_event,
+            text_header="Apply for Enugu Draft",
+            is_open=True,
+        )
+        preview_url = f"/applications/apply/{draft_form.pk}/preview/"
+
+        # Anonymous -> redirect to admin login
+        anon_resp = self.client.get(preview_url)
+        self.assertEqual(anon_resp.status_code, 302)
+        self.assertIn(f"/admin/login/?next={preview_url}", anon_resp["Location"])
+
+        # Co-organizer -> 404
+        self.client.login(username="preview_coorg", password="StrongPass123!")
+        self.assertEqual(self.client.get(preview_url).status_code, 404)
+
+        # Lead organizer (owner) -> 200 with preview banner, headers, disabled submit, and link from Event preview
+        self.client.login(username="preview_owner", password="StrongPass123!")
+        ev_preview = self.client.get(self.draft_event.get_preview_url())
+        self.assertEqual(ev_preview.status_code, 200)
+        self.assertContains(ev_preview, preview_url)
+        self.assertContains(ev_preview, "Preview Application Form")
+
+        owner_resp = self.client.get(preview_url)
+        self.assertEqual(owner_resp.status_code, 200)
+        self.assertContains(owner_resp, 'id="form-preview-banner"')
+        self.assertContains(owner_resp, "Application Form")
+        self.assertContains(owner_resp, 'aria-disabled="true"')
+        self.assertEqual(owner_resp["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(owner_resp["Cache-Control"], "no-store")
+
+        # POST to preview does not create an EventApplication
+        post_resp = self.client.post(preview_url, {})
+        self.assertEqual(post_resp.status_code, 302)
+        self.assertEqual(post_resp["Location"], preview_url)
+        self.assertEqual(EventApplication.objects.filter(form=draft_form).count(), 0)
+
+        # Superuser -> 200
+        self.client.login(username="preview_super", password="StrongPass123!")
+        self.assertEqual(self.client.get(preview_url).status_code, 200)

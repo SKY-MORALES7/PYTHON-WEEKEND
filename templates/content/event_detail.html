@@ -419,14 +419,28 @@
         {% endif %}
 
         {% if preview_mode %}
-          {# ── Preview mode: show inert Apply button so drafts cannot collect applications ── #}
+          {# ── Preview mode: link to private Application Form preview when a form exists ── #}
+          {% if preview_application_form %}
+          <a href="{% url 'applications:apply_preview' form_id=preview_application_form.pk %}"
+             class="group flex items-center justify-between gap-6 bg-[#FFB800] border-2.5 border-shield-navy px-8 py-4 shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all max-w-md mx-auto mt-4">
+            <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider">Preview Application Form</span>
+            <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
+              <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
+              <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#ffffff" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
+            </svg>
+          </a>
+          <p class="font-mono text-xs font-bold uppercase tracking-wider text-shield-navy/80 mt-3 max-w-md mx-auto">
+            {% if event.published %}Preview mode &mdash; opens form preview{% else %}Applications open once published (click above to preview the form){% endif %}
+          </p>
+          {% if preview_application_form.text_description %}
+          <p class="font-mono text-xs text-shield-navy/80 mt-2 max-w-md mx-auto font-medium">{{ preview_application_form.text_description|truncatewords:20 }}</p>
+          {% endif %}
+          {% else %}
           <div role="button"
                aria-disabled="true"
                style="cursor:not-allowed;opacity:0.85;"
                class="flex items-center justify-between gap-6 bg-[#FFB800] border-2.5 border-shield-navy px-8 py-4 shadow-brutal max-w-md mx-auto mt-4">
-            <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider">
-              {% if application_form %}Register Interest{% else %}Contact Organizers{% endif %}
-            </span>
+            <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider">Contact Organizers</span>
             <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0">
               <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
               <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#ffffff" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
@@ -435,8 +449,6 @@
           <p class="font-mono text-xs font-bold uppercase tracking-wider text-shield-navy/80 mt-3 max-w-md mx-auto">
             {% if event.published %}Preview mode &mdash; Apply button is disabled here{% else %}Applications open once published{% endif %}
           </p>
-          {% if application_form and application_form.text_description %}
-          <p class="font-mono text-xs text-shield-navy/80 mt-2 max-w-md mx-auto font-medium">{{ application_form.text_description|truncatewords:20 }}</p>
           {% endif %}
         {% elif application_form %}
           {# ── An application form has been created in admin for this event ── #}
