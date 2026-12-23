@@ -79,3 +79,35 @@ handler500 = "core.views.handler500"
 admin.site.site_header = "Python Weekend Administration"
 admin.site.site_title = "Python Weekend Admin"
 admin.site.index_title = "Welcome to the Python Weekend Dashboard"
+
+# Custom Admin App Order (Superadmins see auth first; Organizers start at content)
+ADMIN_APP_ORDER = [
+    "auth",
+    "content",
+    "coach",
+    "sponsors",
+    "partners",
+    "applications",
+    "tutorials",
+    "newsletter",
+    "core",
+    "flatpages",
+    "sites",
+]
+_ADMIN_APP_RANK = {label: idx for idx, label in enumerate(ADMIN_APP_ORDER)}
+
+if not getattr(admin.site, "_pw_ordered_app_list", False):
+    _orig_get_app_list = admin.site.get_app_list
+
+    def _ordered_get_app_list(request, app_label=None):
+        app_list = _orig_get_app_list(request, app_label=app_label)
+        app_list.sort(
+            key=lambda app: (
+                _ADMIN_APP_RANK.get(app.get("app_label"), len(ADMIN_APP_ORDER)),
+                (app.get("name") or "").lower(),
+            )
+        )
+        return app_list
+
+    admin.site.get_app_list = _ordered_get_app_list
+    admin.site._pw_ordered_app_list = True
