@@ -161,49 +161,51 @@
           {% endif %}
         {% endfor %}
 
-        {% if form.agree_terms %}
-        <div class="pt-4 border-t-2 border-shield-navy/20">
-          <label for="{{ form.agree_terms.id_for_label }}"
-                 class="flex items-start gap-3 p-4 bg-shield-ice/20 border-2 border-shield-navy cursor-pointer select-none">
-            <input type="checkbox"
-                   name="agree_terms"
-                   id="{{ form.agree_terms.id_for_label }}"
-                   {% if form.agree_terms.value %}checked{% endif %}
-                   {% if preview_mode %}disabled{% else %}required{% endif %}
-                   style="width:1.25rem;height:1.25rem;margin-top:0.15rem;accent-color:#16213E;cursor:pointer;flex-shrink:0;" />
-            <span class="font-body text-sm font-semibold text-shield-navy leading-relaxed">
-              I agree to the Python Weekend
-              <a href="/terms/" target="_blank" rel="noopener" class="underline font-bold text-shield-blue hover:text-shield-navy">Terms and Conditions</a>.
-              <span class="text-red-600 font-bold">*</span>
-            </span>
-          </label>
-          {% for error in form.agree_terms.errors %}
-            <p class="font-mono text-xs text-red-600 mt-2 font-bold">⚠️ {{ error }}</p>
-          {% endfor %}
-        </div>
-        {% endif %}
-
-        <div class="pt-8 flex flex-col items-end gap-2">
-          {% if preview_mode %}
-          <button type="button" disabled aria-disabled="true" style="cursor:not-allowed;opacity:0.75;" class="btn-brutal-hero w-full sm:w-auto">
-            <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider">Submit Application</span>
-            <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0">
-              <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
-              <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
-            </svg>
-          </button>
-          <p class="font-mono text-xs font-bold uppercase tracking-wider text-slate-500">
-            Preview mode &mdash; submissions open once the event is published
-          </p>
-          {% else %}
-          <button type="submit" class="btn-brutal-hero group w-full sm:w-auto">
-            <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider">Submit Application</span>
-            <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
-              <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
-              <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
-            </svg>
-          </button>
+        <div class="pt-6 border-t-2 border-shield-navy/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          {% if form.agree_terms %}
+          <div class="flex-1">
+            <label for="{{ form.agree_terms.id_for_label }}"
+                   class="flex items-start gap-3 p-3.5 bg-shield-ice/20 border-2 border-shield-navy cursor-pointer select-none">
+              <input type="checkbox"
+                     name="agree_terms"
+                     id="{{ form.agree_terms.id_for_label }}"
+                     {% if form.agree_terms.value %}checked{% endif %}
+                     {% if preview_mode %}disabled{% else %}required{% endif %}
+                     style="width:1.25rem;height:1.25rem;margin-top:0.15rem;accent-color:#16213E;cursor:pointer;flex-shrink:0;" />
+              <span class="font-body text-sm font-semibold text-shield-navy leading-snug">
+                I agree to the Python Weekend
+                <a href="/terms/" target="_blank" rel="noopener" class="underline font-bold text-shield-blue hover:text-shield-navy">Terms and Conditions</a>.
+                <span class="text-red-600 font-bold">*</span>
+              </span>
+            </label>
+            {% for error in form.agree_terms.errors %}
+              <p class="font-mono text-xs text-red-600 mt-2 font-bold">⚠️ {{ error }}</p>
+            {% endfor %}
+          </div>
           {% endif %}
+
+          <div class="flex flex-col items-end gap-2 shrink-0">
+            {% if preview_mode %}
+            <button type="button" disabled aria-disabled="true" style="cursor:not-allowed;opacity:0.75;" class="btn-brutal-hero w-full sm:w-auto">
+              <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider">Submit Application</span>
+              <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0">
+                <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
+                <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <p class="font-mono text-xs font-bold uppercase tracking-wider text-slate-500">
+              Preview mode &mdash; submissions open once published
+            </p>
+            {% else %}
+            <button type="submit" class="btn-brutal-hero group w-full sm:w-auto">
+              <span class="font-display font-bold text-xl text-shield-navy uppercase tracking-wider">Submit Application</span>
+              <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
+                <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
+                <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            {% endif %}
+          </div>
         </div>
       </form>
     </div>
