@@ -1049,3 +1049,41 @@ class EventPreviewTests(TestCase):
             self.client.post(f"/applications/apply/{draft_form.pk}/", {}).status_code,
             404,
         )
+
+    def test_event_detail_displays_all_event_days_with_weekdays_and_dates(self):
+        from datetime import datetime, timezone as dt_tz
+
+        # 2-day event: Friday & Saturday (11:00 UTC -> 12:00 PM WAT, 17:00 UTC -> 6:00 PM WAT)
+        fri_sat = Event.objects.create(
+            title="Python Weekend - Two Days",
+            slug="pw-two-days",
+            city="Abuja",
+            start_date=datetime(2026, 5, 15, 11, 0, tzinfo=dt_tz.utc),
+            end_date=datetime(2026, 5, 16, 17, 0, tzinfo=dt_tz.utc),
+            published=True,
+        )
+        resp2 = self.client.get(f"/content/events/{fri_sat.slug}/")
+        self.assertEqual(resp2.status_code, 200)
+        self.assertContains(resp2, "Friday, May 15, 2026")
+        self.assertContains(resp2, "Saturday, May 16, 2026")
+        self.assertNotContains(resp2, "Sunday, May 17, 2026")
+        self.assertContains(resp2, "Friday 12:00 PM – 6:00 PM • Saturday 12:00 PM – 6:00 PM")
+
+        # 3-day event: Friday, Saturday & Sunday
+        fri_sun = Event.objects.create(
+            title="Python Weekend - Three Days",
+            slug="pw-three-days",
+            city="Lagos",
+            start_date=datetime(2026, 5, 15, 11, 0, tzinfo=dt_tz.utc),
+            end_date=datetime(2026, 5, 17, 17, 0, tzinfo=dt_tz.utc),
+            published=True,
+        )
+        resp3 = self.client.get(f"/content/events/{fri_sun.slug}/")
+        self.assertEqual(resp3.status_code, 200)
+        self.assertContains(resp3, "Friday, May 15, 2026")
+        self.assertContains(resp3, "Saturday, May 16, 2026")
+        self.assertContains(resp3, "Sunday, May 17, 2026")
+        self.assertContains(
+            resp3,
+            "Friday 12:00 PM – 6:00 PM • Saturday 12:00 PM – 6:00 PM • Sunday 12:00 PM – 6:00 PM",
+        )

@@ -101,7 +101,16 @@
     <p class="font-body text-lg sm:text-xl font-bold mb-4 max-w-2xl" style="color: #FFB800 !important; text-shadow: 0 1px 8px rgba(0,0,0,0.85);">{{ event.tagline }}</p>
     {% endif %}
     <div class="flex flex-wrap gap-3 font-mono text-xs font-bold uppercase tracking-wider text-white">
-      <span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Date: {{ event.start_date|date:"l, F j, Y" }}{% if event.end_date %} — {{ event.end_date|date:"F j, Y" }}{% endif %}</span>
+      {% with dates=event.event_dates %}
+      {% if dates %}
+      <span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">
+        {% if dates|length > 1 %}Dates:{% else %}Date:{% endif %}
+        {% for day in dates %}{{ day|date:"l, F j, Y" }}{% if not forloop.last %} &bull; {% endif %}{% endfor %}
+      </span>
+      {% else %}
+      <span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Date: {{ event.start_date|date:"l, F j, Y" }}{% if event.end_date %} — {{ event.end_date|date:"l, F j, Y" }}{% endif %}</span>
+      {% endif %}
+      {% endwith %}
       {% comment %}
       Temporarily hidden — uncomment to restore Time / Format / Venue / Location pills in hero
       {% if event.start_date %}<span class="bg-shield-navy/80 border border-white/40 px-3 py-1.5 shadow-brutal-sm">Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}</span>{% endif %}
@@ -158,8 +167,8 @@
               This workshop is hosted live online. Approved participants receive direct access to the meeting link inside their Participant Portal.
             </p>
             {% if event.start_date %}
-            <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-0.5 border border-shield-navy/30">
-              Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}
+            <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-1 border border-shield-navy/30 leading-relaxed">
+              Time: {{ event.event_time_summary }}
             </p>
             {% endif %}
           </div>
@@ -195,8 +204,8 @@
               </p>
               {% endif %}
               {% if event.start_date %}
-              <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-0.5 border border-shield-navy/30">
-                Time: {{ event.start_date|time:"g:i A" }}{% if event.end_date %} – {{ event.end_date|time:"g:i A T" }}{% else %} {{ event.start_date|time:"T" }}{% endif %}
+              <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-1 border border-shield-navy/30 leading-relaxed">
+                Time: {{ event.event_time_summary }}
               </p>
               {% endif %}
             </div>

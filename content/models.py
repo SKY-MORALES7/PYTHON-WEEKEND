@@ -501,6 +501,55 @@ class Event(models.Model):
             return False
         return self.start_date >= timezone.now()
 
+    def event_dates(self):
+        """
+        Return the list of calendar dates (in the active timezone) covered by this event
+        when it spans 1 to 7 days. For longer spans, returns an empty list so templates
+        can fall back to a start — end date range.
+        """
+        if not self.start_date:
+            return []
+        start_dt = timezone.localtime(self.start_date) if timezone.is_aware(self.start_date) else self.start_date
+        start_d = start_dt.date()
+        if not self.end_date:
+            return [start_d]
+        end_dt = timezone.localtime(self.end_date) if timezone.is_aware(self.end_date) else self.end_date
+        end_d = end_dt.date()
+        if end_d <= start_d:
+            return [start_d]
+        num_days = (end_d - start_d).days + 1
+        if num_days > 7:
+            return []
+        return [start_d + timezone.timedelta(days=i) for i in range(num_days)]
+
+    def event_time_summary(self):
+        """
+        Return a descriptive per-day time string using the start and end times
+        configured in Admin (e.g. 'Friday 12:00 PM – 6:00 PM • Saturday 12:00 PM – 6:00 PM WAT').
+        """
+        if not self.start_date:
+            return ""
+        from django.utils.formats import date_format
+
+        start_dt = timezone.localtime(self.start_date) if timezone.is_aware(self.start_date) else self.start_date
+        start_time_str = date_format(start_dt, "g:i A")
+
+        if self.end_date:
+            end_dt = timezone.localtime(self.end_date) if timezone.is_aware(self.end_date) else self.end_date
+            end_time_str = date_format(end_dt, "g:i A")
+            tz_str = date_format(end_dt, "T").strip()
+            time_range = f"{start_time_str} – {end_time_str}"
+        else:
+            tz_str = date_format(start_dt, "T").strip()
+            time_range = start_time_str
+
+        tz_suffix = f" {tz_str}" if tz_str else ""
+        dates = self.event_dates()
+        if dates:
+            parts = [f"{date_format(day, 'l')} {time_range}" for day in dates]
+            return " • ".join(parts) + tz_suffix
+        return f"{time_range}{tz_suffix}"
+
     @property
     def is_application_open(self):
         if not getattr(self, "application_open", False):
