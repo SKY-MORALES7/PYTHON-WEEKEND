@@ -68,17 +68,12 @@
     <p class="font-body text-slate-100 text-lg sm:text-xl font-medium mb-10 leading-relaxed max-w-2xl mx-auto" style="color: #ffffff !important; text-shadow: 0 2px 10px rgba(0,0,0,0.85);">
       {{ home_hero_subheadline|default:"Python Weekend organises free Python workshops, creates open-source online tutorials and curates amazing first experiences with technology." }}
     </p>
-    <div class="flex flex-wrap justify-center gap-6 sm:gap-8">
-      <a href="{% url 'content:event_list' %}" class="btn-brutal-hero group">
-        <span class="font-display font-bold text-xl sm:text-2xl text-shield-navy uppercase tracking-wider">Find an event</span>
-        <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
-          <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
-          <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
-        </svg>
-      </a>
-      <a href="{% url 'applications:organize_start' %}" class="btn-brutal-hero group">
-        <span class="font-display font-bold text-xl sm:text-2xl text-shield-navy uppercase tracking-wider">Become an Organizer</span>
-        <svg width="44" height="30" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
+    <div class="flex justify-center">
+      <a href="{% url 'content:event_list' %}"
+         class="btn-brutal-hero group"
+         style="padding: 1.35rem 2.75rem !important; gap: 1.75rem !important;">
+        <span class="font-display font-bold text-2xl sm:text-3xl text-shield-navy uppercase tracking-wider">Find an event</span>
+        <svg width="50" height="34" viewBox="0 0 44 30" fill="none" class="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-1">
           <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#16213E" transform="translate(2.5, 2.5)"/>
           <path d="M2 10H24V2L42 15L24 28V20H2V10Z" fill="#FFB800" stroke="#16213E" stroke-width="2.5" stroke-linejoin="round"/>
         </svg>
