@@ -550,6 +550,43 @@ class Event(models.Model):
             return " • ".join(parts) + tz_suffix
         return f"{time_range}{tz_suffix}"
 
+    def event_time_rows(self):
+        """
+        Return a list of per-day dicts ({day, date, time}) for vertical display
+        in the dedicated Event Time section.
+        """
+        if not self.start_date:
+            return []
+        from django.utils.formats import date_format
+
+        start_dt = timezone.localtime(self.start_date) if timezone.is_aware(self.start_date) else self.start_date
+        start_time_str = date_format(start_dt, "g:i A")
+
+        if self.end_date:
+            end_dt = timezone.localtime(self.end_date) if timezone.is_aware(self.end_date) else self.end_date
+            end_time_str = date_format(end_dt, "g:i A")
+            tz_str = date_format(end_dt, "T").strip()
+            time_range = f"{start_time_str} – {end_time_str}" + (f" {tz_str}" if tz_str else "")
+        else:
+            tz_str = date_format(start_dt, "T").strip()
+            time_range = start_time_str + (f" {tz_str}" if tz_str else "")
+
+        dates = self.event_dates()
+        if dates:
+            return [
+                {
+                    "day": date_format(day, "l"),
+                    "date": date_format(day, "F j, Y"),
+                    "time": time_range,
+                }
+                for day in dates
+            ]
+
+        date_span = date_format(start_dt, "l, F j, Y")
+        if self.end_date:
+            date_span = f"{date_span} — {date_format(end_dt, 'l, F j, Y')}"
+        return [{"day": date_span, "date": "", "time": time_range}]
+
     @property
     def is_application_open(self):
         if not getattr(self, "application_open", False):

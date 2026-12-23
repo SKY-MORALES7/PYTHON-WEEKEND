@@ -129,6 +129,7 @@
 <nav class="bg-white border-b-2.5 border-shield-navy {% if preview_mode %}relative z-30{% else %}sticky top-[70px] z-40{% endif %} hidden sm:block">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-6 text-xs font-mono font-bold uppercase tracking-wider overflow-x-auto py-3">
     {% if event.is_online %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Online Access</a>{% elif event.venue_name or event.location or event.city or event.latitude %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Venue</a>{% endif %}
+    {% if event.start_date %}<a href="#time" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Time</a>{% endif %}
     {% if event.description %}<a href="#about" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">About</a>{% endif %}
     {% if event_photos %}<a href="#gallery" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Gallery</a>{% endif %}
     {% if event.day1_schedule %}<a href="#schedule" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Schedule</a>{% endif %}
@@ -163,14 +164,9 @@
             <p class="font-display font-bold text-shield-navy text-xl uppercase tracking-tight mb-1">
               {{ event.venue_name|default:"Online / Live Remote Workshop" }}
             </p>
-            <p class="font-body text-shield-navy text-sm font-semibold mb-2">
+            <p class="font-body text-shield-navy text-sm font-semibold">
               This workshop is hosted live online. Approved participants receive direct access to the meeting link inside their Participant Portal.
             </p>
-            {% if event.start_date %}
-            <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-1 border border-shield-navy/30 leading-relaxed">
-              Time: {{ event.event_time_summary }}
-            </p>
-            {% endif %}
           </div>
         </div>
       </div>
@@ -199,13 +195,8 @@
               <p class="font-body text-shield-navy text-sm font-semibold mb-1">{{ event.location }}</p>
               {% endif %}
               {% if event.city or event.country %}
-              <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider mb-1">
+              <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider">
                 {% if event.city %}{{ event.city }}{% endif %}{% if event.city and event.country %}, {% endif %}{% if event.country %}{{ event.country }}{% endif %}
-              </p>
-              {% endif %}
-              {% if event.start_date %}
-              <p class="font-mono text-xs font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 inline-block px-2 py-1 border border-shield-navy/30 leading-relaxed">
-                Time: {{ event.event_time_summary }}
               </p>
               {% endif %}
             </div>
@@ -258,6 +249,38 @@
           </div>
         </div>
 
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- ── EVENT TIME ── -->
+    {% if event.start_date %}
+    <section id="time" class="pt-4 sm:pt-6">
+      <h2 class="header-stroke-blue font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight leading-none"
+          style="border-left: 5px solid #306998; padding-left: 1rem; margin-top: 2rem !important; margin-bottom: 1.25rem !important;">
+        Event Time
+      </h2>
+      <div class="bg-white border-2.5 border-shield-navy shadow-brutal overflow-hidden mt-3">
+        <ul class="divide-y-2 divide-shield-navy">
+          {% for row in event.event_time_rows %}
+          <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-6 py-4 bg-white">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-8 border-2 border-shield-navy bg-[#FFB800] flex items-center justify-center font-mono text-xs font-bold text-shield-navy shrink-0 shadow-brutal-sm">
+                D{{ forloop.counter }}
+              </span>
+              <div>
+                <p class="font-display font-bold text-shield-navy text-lg uppercase tracking-tight leading-tight">{{ row.day }}</p>
+                {% if row.date %}
+                <p class="font-mono text-xs font-bold text-slate-600 uppercase tracking-wider">{{ row.date }}</p>
+                {% endif %}
+              </div>
+            </div>
+            <span class="font-mono text-xs sm:text-sm font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 px-3 py-1.5 border border-shield-navy/30 inline-block self-start sm:self-auto">
+              {{ row.time }}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
       </div>
     </section>
     {% endif %}

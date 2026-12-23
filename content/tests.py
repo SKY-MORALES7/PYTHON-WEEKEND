@@ -1067,7 +1067,10 @@ class EventPreviewTests(TestCase):
         self.assertContains(resp2, "Friday, May 15, 2026")
         self.assertContains(resp2, "Saturday, May 16, 2026")
         self.assertNotContains(resp2, "Sunday, May 17, 2026")
-        self.assertContains(resp2, "Friday 12:00 PM – 6:00 PM • Saturday 12:00 PM – 6:00 PM")
+        self.assertContains(resp2, 'id="time"')
+        self.assertContains(resp2, "Event Time")
+        self.assertEqual(len(fri_sat.event_time_rows()), 2)
+        self.assertContains(resp2, "12:00 PM – 6:00 PM")
 
         # 3-day event: Friday, Saturday & Sunday
         fri_sun = Event.objects.create(
@@ -1083,7 +1086,8 @@ class EventPreviewTests(TestCase):
         self.assertContains(resp3, "Friday, May 15, 2026")
         self.assertContains(resp3, "Saturday, May 16, 2026")
         self.assertContains(resp3, "Sunday, May 17, 2026")
-        self.assertContains(
-            resp3,
-            "Friday 12:00 PM – 6:00 PM • Saturday 12:00 PM – 6:00 PM • Sunday 12:00 PM – 6:00 PM",
+        self.assertEqual(
+            [r["day"] for r in fri_sun.event_time_rows()],
+            ["Friday", "Saturday", "Sunday"],
         )
+        self.assertContains(resp3, "D3")
