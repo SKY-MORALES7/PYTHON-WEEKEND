@@ -130,14 +130,14 @@
     {% if page_obj.object_list %}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
       {% for event in page_obj %}
-      <div class="bg-white border-2.5 border-shield-navy shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all flex flex-col justify-between overflow-hidden group">
+      <div class="bg-white border-2.5 border-shield-navy shadow-brutal flex flex-col justify-between overflow-hidden">
         <div>
           <!-- Event Banner Image -->
           <a href="{% url 'content:event_detail' event.slug %}" class="block h-48 w-full overflow-hidden border-b-2.5 border-shield-navy relative bg-shield-navy">
             {% if event.image %}
-            <img src="{{ event.image.url }}" alt="{{ event.title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+            <img src="{{ event.image.url }}" alt="{{ event.title }}" class="w-full h-full object-cover" loading="lazy" />
             {% else %}
-            <img src="{% static 'img/events2.jpg' %}" alt="{{ event.title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+            <img src="{% static 'img/events2.jpg' %}" alt="{{ event.title }}" class="w-full h-full object-cover" loading="lazy" />
             {% endif %}
 
             <!-- Badge Overlay -->
@@ -152,7 +152,7 @@
               <span>{{ event.start_date|date:"jS F Y" }}</span>
             </div>
 
-            <h3 class="font-display font-bold text-2xl text-shield-navy uppercase tracking-tight mb-2 group-hover:text-shield-blue transition-colors leading-snug">
+            <h3 class="font-display font-bold text-2xl text-shield-navy uppercase tracking-tight mb-2 leading-snug">
               <a href="{% url 'content:event_detail' event.slug %}">{{ event.title }}</a>
             </h3>
 
@@ -222,14 +222,14 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
       {% for event in past_events %}
-      <div class="bg-white border-2.5 border-shield-navy shadow-brutal hover:shadow-brutal-hover hover:translate-x-[2px] hover:translate-y-[2px] transition-all flex flex-col justify-between overflow-hidden group">
+      <div class="bg-white border-2.5 border-shield-navy shadow-brutal flex flex-col justify-between overflow-hidden">
         <div>
           <!-- Event Banner Image -->
           <a href="{% url 'content:event_detail' event.slug %}" class="block h-48 w-full overflow-hidden border-b-2.5 border-shield-navy relative bg-shield-navy">
             {% if event.image %}
-            <img src="{{ event.image.url }}" alt="{{ event.title }}" class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-300" loading="lazy" />
+            <img src="{{ event.image.url }}" alt="{{ event.title }}" class="w-full h-full object-cover grayscale" loading="lazy" />
             {% else %}
-            <img src="{% static 'img/events2.jpg' %}" alt="{{ event.title }}" class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-300" loading="lazy" />
+            <img src="{% static 'img/events2.jpg' %}" alt="{{ event.title }}" class="w-full h-full object-cover grayscale" loading="lazy" />
             {% endif %}
 
             <!-- Badge Overlay -->
@@ -244,7 +244,7 @@
               <span>📅 {{ event.start_date|date:"jS F Y" }}</span>
             </div>
 
-            <h3 class="font-display font-bold text-2xl text-shield-navy uppercase tracking-tight mb-2 group-hover:text-shield-blue transition-colors leading-snug">
+            <h3 class="font-display font-bold text-2xl text-shield-navy uppercase tracking-tight mb-2 leading-snug">
               <a href="{% url 'content:event_detail' event.slug %}">{{ event.title }}</a>
             </h3>
 
