@@ -261,9 +261,10 @@
         Event Time
       </h2>
       <div class="bg-white border-2.5 border-shield-navy shadow-brutal overflow-hidden mt-3">
-        <ul class="divide-y-2 divide-shield-navy">
+        <ul style="list-style:none;margin:0;padding:0;">
           {% for row in event.event_time_rows %}
-          <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-6 py-4 bg-white">
+          <li class="bg-white"
+              style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.85rem 2rem;padding:1.15rem 1.5rem;{% if not forloop.first %}border-top:2px solid #16213E;{% endif %}">
             <div class="flex items-center gap-3">
               <span class="w-8 h-8 border-2 border-shield-navy bg-[#FFB800] flex items-center justify-center font-mono text-xs font-bold text-shield-navy shrink-0 shadow-brutal-sm">
                 D{{ forloop.counter }}
@@ -275,7 +276,8 @@
                 {% endif %}
               </div>
             </div>
-            <span class="font-mono text-xs sm:text-sm font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 px-3 py-1.5 border border-shield-navy/30 inline-block self-start sm:self-auto">
+            <span class="font-mono text-xs sm:text-sm font-bold text-shield-navy uppercase tracking-wider bg-shield-ice/40 border border-shield-navy/30 inline-block"
+                  style="padding:0.45rem 0.9rem;">
               {{ row.time }}
             </span>
           </li>
