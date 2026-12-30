@@ -262,6 +262,7 @@ from django.utils import timezone
 from django.contrib.auth.models import User
 from coach.models import Coach
 from sponsors.models import Sponsor
+from partners.models import Partner
 
 EVENT_WORKSHOP_TYPE_CHOICES = [
     ("in_person", "In-Person"),
@@ -385,6 +386,12 @@ class Event(models.Model):
     sponsors = models.ManyToManyField(
         Sponsor,
         through="EventSponsor",
+        related_name="events",
+        blank=True,
+    )
+    partners = models.ManyToManyField(
+        Partner,
+        through="EventPartner",
         related_name="events",
         blank=True,
     )
@@ -1011,6 +1018,45 @@ class EventSponsor(models.Model):
     @property
     def website(self):
         return self.sponsor.website if self.sponsor else ""
+
+
+class EventPartner(models.Model):
+    """Links a Partner to an Event, with an optional description override and display order."""
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="event_partners"
+    )
+    partner = models.ForeignKey(
+        Partner, on_delete=models.CASCADE, related_name="event_appearances"
+    )
+    description = models.CharField(
+        max_length=300, blank=True,
+        help_text="Short blurb about this partner's contribution to this specific event."
+    )
+    order = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Lower numbers appear first in the partner list."
+    )
+
+    class Meta:
+        ordering = ["order"]
+        unique_together = [("event", "partner")]
+        verbose_name = "Event Partner"
+        verbose_name_plural = "Event Partners"
+
+    def __str__(self):
+        return f"{self.partner.name} @ {self.event.title}"
+
+    @property
+    def name(self):
+        return self.partner.name if self.partner else ""
+
+    @property
+    def logo(self):
+        return self.partner.logo if self.partner else None
+
+    @property
+    def website(self):
+        return self.partner.website if self.partner else ""
 
 
 # ─────────────────────────────────────────────

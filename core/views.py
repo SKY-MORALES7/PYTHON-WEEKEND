@@ -211,8 +211,12 @@ class HomeView(View):
             sponsors_list = []
 
         try:
-            partners_list = list(Partner.objects.filter(active=True))
-            partners_total = len(partners_list)
+            partners_qs = Partner.objects.filter(
+                Q(created_by__is_superuser=True) | Q(created_by__isnull=True),
+                active=True,
+            )
+            partners_total = partners_qs.count()
+            partners_list = list(partners_qs[:4])
         except Exception:
             partners_list = []
             partners_total = 0

@@ -814,7 +814,7 @@ class OrganizerApplication(models.Model):
         from django.contrib.contenttypes.models import ContentType
         from django.utils.html import escape
         from core.utils import send_resend_email
-        from content.models import EventCoach, EventSponsor, EventPhoto
+        from content.models import EventCoach, EventSponsor, EventPartner, EventPhoto
         from tutorials.models import Tutorial
         from coach.models import Coach
         from sponsors.models import Sponsor
@@ -825,7 +825,7 @@ class OrganizerApplication(models.Model):
         # Ensure "Organizers" group exists with permissions to specified models only
         organizer_group, _ = Group.objects.get_or_create(name="Organizers")
         models_to_grant = [
-            Coach, Event, EventCoach, EventSponsor, EventPhoto,
+            Coach, Event, EventCoach, EventSponsor, EventPartner, EventPhoto,
             Tutorial, Sponsor, Partner, Form, Question, Answer, EventApplication
         ]
         perms = []

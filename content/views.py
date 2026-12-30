@@ -55,11 +55,10 @@ class EventDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         
-        # Populate mentors and sponsors using the through-models
-        event_sponsors = self.object.event_sponsors.select_related("sponsor").all()
+        # Populate mentors, sponsors, and partners using the through-models
         context["event_mentors"]    = self.object.event_coaches.select_related("coach").all()
-        context["event_sponsors"]   = event_sponsors
-        context["event_partners"]   = event_sponsors
+        context["event_sponsors"]   = self.object.event_sponsors.select_related("sponsor").all()
+        context["event_partners"]   = self.object.event_partners.select_related("partner").all()
         
         # Organisers are currently tied to the OrganizerApplication or User model, 
         # so for now we leave it empty if no dedicated model exists for displaying them.

@@ -8,7 +8,7 @@ from core.widgets import ValidatedAdminImageField
 from .models import (
     BlogPost, BlogSection, Event,
     WebsiteContent, WebsiteMenus,
-    EventCoach, EventSponsor, EventPhoto,
+    EventCoach, EventSponsor, EventPartner, EventPhoto,
     PageContent, WebsiteMenuItem, FooterConfig,
     validate_event_photo,
 )
@@ -257,6 +257,40 @@ class EventSponsorInline(admin.TabularInline):
     verbose_name_plural = "Sponsors"
 
 
+class EventPartnerInline(admin.TabularInline):
+    model = EventPartner
+    extra = 1
+    autocomplete_fields = ["partner"]
+    fields = ("partner", "description", "order")
+    ordering = ("order",)
+    verbose_name = "Partner"
+    verbose_name_plural = "Partners"
+
+    def _can_manage_event_partners(self, request, obj=None):
+        if not request.user.is_authenticated:
+            return False
+        if request.user.is_superuser:
+            return True
+        if obj is None:
+            return request.user.is_staff
+        return bool(
+            obj.owner_id == request.user.id
+            or obj.co_organizers.filter(pk=request.user.pk).exists()
+        )
+
+    def has_view_permission(self, request, obj=None):
+        return self._can_manage_event_partners(request, obj)
+
+    def has_add_permission(self, request, obj=None):
+        return self._can_manage_event_partners(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._can_manage_event_partners(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._can_manage_event_partners(request, obj)
+
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Max
@@ -428,7 +462,7 @@ class EventAdmin(admin.ModelAdmin):
     prepopulated_fields = {"slug": ("title",)}
     list_filter  = ["published", "application_open", "workshop_type", "country"]
     search_fields = ["title", "city", "location", "country"]
-    inlines = [EventPhotoInline, EventCoachInline, EventSponsorInline]
+    inlines = [EventPhotoInline, EventCoachInline, EventSponsorInline, EventPartnerInline]
 
     class Media:
         js = ("js/admin_event_fields.js",)
