@@ -2,6 +2,11 @@
 {% load static %}
 {% load media_tags %}
 {% block title %}{{ event.title }} — Python Weekend{% endblock %}
+{% block meta_description %}{{ event.tagline|default:event.description|truncatewords:28|default:"Join Python Weekend for a free, hands-on weekend workshop to start with Python and build practical AI-powered apps." }}{% endblock %}
+{% block og_title %}{{ event.title }} — Python Weekend{% endblock %}
+{% block og_description %}{{ event.tagline|default:event.description|truncatewords:28|default:"Join Python Weekend for a free, hands-on weekend workshop to start with Python and build practical AI-powered apps." }}{% endblock %}
+{% block twitter_title %}{{ event.title }} — Python Weekend{% endblock %}
+{% block twitter_description %}{{ event.tagline|default:event.description|truncatewords:28|default:"Join Python Weekend for a free, hands-on weekend workshop to start with Python and build practical AI-powered apps." }}{% endblock %}
 
 {% block extra_head %}
 <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{% url 'content:event_detail' event.slug %}" />
@@ -129,8 +134,8 @@
 <nav class="bg-white border-b-2.5 border-shield-navy {% if preview_mode %}relative z-30{% else %}sticky top-[70px] z-40{% endif %} hidden sm:block">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-6 text-xs font-mono font-bold uppercase tracking-wider overflow-x-auto py-3">
     {% if event.is_online %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Online Access</a>{% elif event.venue_name or event.location or event.city or event.latitude %}<a href="#venue" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Venue</a>{% endif %}
-    {% if event.start_date %}<a href="#time" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Time</a>{% endif %}
     {% if event.description %}<a href="#about" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">About</a>{% endif %}
+    {% if event.start_date %}<a href="#time" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Time</a>{% endif %}
     {% if event_photos %}<a href="#gallery" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Gallery</a>{% endif %}
     {% if event.day1_schedule %}<a href="#schedule" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">Schedule</a>{% endif %}
     {% if event.what_you_learn %}<a href="#learn" class="text-shield-navy hover:text-shield-blue transition-colors whitespace-nowrap">What you'll learn</a>{% endif %}
@@ -254,6 +259,19 @@
     </section>
     {% endif %}
 
+    <!-- ── ABOUT ── -->
+    {% if event.description %}
+    <section id="about" class="pt-2">
+      <h2 class="header-stroke-blue font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight leading-none"
+          style="border-left: 5px solid #306998; padding-left: 1rem; margin-top: 0 !important; margin-bottom: 1.25rem !important;">
+        About This Event
+      </h2>
+      <div class="bg-white border-2.5 border-shield-navy p-6 sm:p-8 shadow-brutal font-body text-shield-navy text-sm sm:text-base font-medium leading-relaxed mt-3">
+        {{ event.description|linebreaks }}
+      </div>
+    </section>
+    {% endif %}
+
     <!-- ── EVENT TIME ── -->
     {% if event.start_date %}
     <section id="time" class="pt-2">
@@ -284,19 +302,6 @@
           </li>
           {% endfor %}
         </ul>
-      </div>
-    </section>
-    {% endif %}
-
-    <!-- ── ABOUT ── -->
-    {% if event.description %}
-    <section id="about" class="pt-2">
-      <h2 class="header-stroke-blue font-display font-bold text-3xl sm:text-4xl text-shield-navy uppercase tracking-tight leading-none"
-          style="border-left: 5px solid #306998; padding-left: 1rem; margin-top: 0 !important; margin-bottom: 1.25rem !important;">
-        About This Event
-      </h2>
-      <div class="bg-white border-2.5 border-shield-navy p-6 sm:p-8 shadow-brutal font-body text-shield-navy text-sm sm:text-base font-medium leading-relaxed mt-3">
-        {{ event.description|linebreaks }}
       </div>
     </section>
     {% endif %}

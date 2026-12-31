@@ -39,14 +39,23 @@
                 <span class="{% if item.is_current %}pw-nav-active{% endif %}">{{ item.label }}</span>
                 <svg class="w-3.5 h-3.5 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
               </button>
-              <div class="absolute top-full left-0 mt-1 w-52 bg-white border-2 border-shield-navy shadow-brutal py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
+              <div class="absolute top-full left-0 mt-1 w-56 bg-white border-2 border-shield-navy shadow-brutal py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
                 {% for child in item.child_items %}
-                  <a href="{{ child.url }}"
-                     class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold"
-                     {% if child.is_current %}aria-current="page"{% endif %}
-                     {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
-                    {{ child.label }}
-                  </a>
+                  {% if child.label == "Participant Portal" or child.url == "/portal/" or child.url == "/portal/login/" %}
+                    <a href="{{ child.url }}"
+                       class="block mx-3 mt-2 mb-1 px-3 py-2 bg-shield-ice border-2 border-shield-navy text-shield-navy hover:text-shield-navy font-bold text-xs text-center shadow-brutal-sm hover:shadow-brutal-hover hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
+                       {% if child.is_current %}aria-current="page"{% endif %}
+                       {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
+                      {{ child.label }}
+                    </a>
+                  {% else %}
+                    <a href="{{ child.url }}"
+                       class="block px-4 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 transition-colors font-bold"
+                       {% if child.is_current %}aria-current="page"{% endif %}
+                       {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
+                      {{ child.label }}
+                    </a>
+                  {% endif %}
                 {% endfor %}
               </div>
             </div>
@@ -147,12 +156,21 @@
             </button>
             <div data-mobile-dropdown-panel class="hidden" style="padding-bottom: 0.5rem;">
               {% for child in item.child_items %}
-                <a href="{{ child.url }}"
-                   class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1"
-                   {% if child.is_current %}aria-current="page"{% endif %}
-                   {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
-                  {{ child.label }}
-                </a>
+                {% if child.label == "Participant Portal" or child.url == "/portal/" or child.url == "/portal/login/" %}
+                  <a href="{{ child.url }}"
+                     class="block mx-3 my-2 px-4 py-2.5 bg-shield-ice border-2 border-shield-navy text-shield-navy font-bold text-xs text-center tracking-widest shadow-brutal-sm hover:shadow-brutal-hover hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
+                     {% if child.is_current %}aria-current="page"{% endif %}
+                     {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
+                    {{ child.label }}
+                  </a>
+                {% else %}
+                  <a href="{{ child.url }}"
+                     class="block px-3 py-2 text-shield-navy hover:text-shield-blue hover:bg-shield-ice/20 font-bold transition-colors pl-6 border-l-2 border-shield-navy/30 my-1"
+                     {% if child.is_current %}aria-current="page"{% endif %}
+                     {% if child.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
+                    {{ child.label }}
+                  </a>
+                {% endif %}
               {% endfor %}
             </div>
           </div>
