@@ -167,7 +167,7 @@ Open **http://127.0.0.1:8000/** in your browser.
 ## Acknowledgments & Design Attribution
 
 - Python Weekend was inspired by community workshop models like **[Django Girls](https://djangogirls.org/)**, building on lessons of patient mentorship and accessible beginner learning.
-- **Trademark Notice**: *Python Weekend is an independent initiative developed and operated by Code Campus International. It is not affiliated with, endorsed by, or an official programme of Django Girls or the Django Software Foundation.*
+- **Trademark Notice**: *Python Weekend is an independent initiative developed and operated by Code Campus International. It is not affiliated with, endorsed by, or an official programme of Django Girls, Python Software Foundation or the Django Software Foundation.*
 
 ---
 
