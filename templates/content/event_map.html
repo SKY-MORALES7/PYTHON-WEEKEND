@@ -86,11 +86,13 @@
       <span class="inline-flex items-center gap-2 bg-white/10 px-4 py-2 border border-white/20 text-white">
         <span class="w-3 h-3 rounded-full bg-gray-400 border border-white"></span> Past Event
       </span>
+      {% if has_upcoming_events %}
       <a href="{% url 'content:event_ical' %}"
          class="border-2 border-[#16213E] shadow-brutal-sm hover:shadow-brutal transition-all"
          style="background-color: #FFB800 !important; color: #16213E !important; padding: 0.5rem 1rem !important;">
         ⬇ Download iCal Calendar
       </a>
+      {% endif %}
       <a href="{% url 'content:event_list' %}"
          class="border-2 border-[#16213E] shadow-brutal-sm hover:shadow-brutal transition-all"
          style="background-color: #ffffff !important; color: #16213E !important; padding: 0.5rem 1rem !important;">

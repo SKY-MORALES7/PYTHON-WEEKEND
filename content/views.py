@@ -160,10 +160,11 @@ class EventMapView(View):
                     pass
 
         context = {
-            "all_events":      all_events,
-            "map_events_json": json.dumps(map_events),
-            "total_events":    all_events.count(),
-            "has_map_pins":    len(map_events) > 0,
+            "all_events":          all_events,
+            "map_events_json":     json.dumps(map_events),
+            "total_events":        all_events.count(),
+            "has_map_pins":        len(map_events) > 0,
+            "has_upcoming_events": all_events.filter(start_date__gte=now).exists(),
         }
         return render(request, self.template_name, context)
 
